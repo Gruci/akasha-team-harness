@@ -500,7 +500,9 @@ def doctor(root: Path) -> list[tuple[bool, str]]:
     if admin and team.required_checks == ("secrets",):
         found.append((True, "note: the only required check is secrets. Put the tests, the lint, and the type check of "
                             f"the team in [checks] required of {CONFIG_FILE}: then each person and each agent engine "
-                            "runs the same checks, on the computer and on the server"))
+                            "runs the same checks, on the computer and on the server. For a check that the CI of the "
+                            "team runs on GitHub already, add server = false to its table: then only the computers "
+                            "run it, before the push"))
     if admin and "work" not in team.models:
         found.append((True, "note: no model is named for the work of a task ([models] work): the akasha-worker "
                             "agent then runs on the model of each main session, also on the most costly one, and "

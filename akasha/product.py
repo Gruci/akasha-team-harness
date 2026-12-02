@@ -71,15 +71,20 @@ def run(change: Change, only: tuple[str, ...] = ()) -> tuple[dict[str, str], dic
     return status, details, notes
 
 
-def integration(team: Team, changed: list[str], status: dict[str, str]) -> tuple[str, str]:
+def integration(team: Team, changed: list[str], status: dict[str, str], server: bool = False) -> tuple[str, str]:
     """The check `integration`: a change of files that make data ran a check against a real store. (status, what to
-    do). A team without such a check has NOT_NEEDED: `akasha doctor` tells its administrator."""
-    from akasha.checks import touches
+    do). A team without such a check has NOT_NEEDED: `akasha doctor` tells its administrator. `server`: the check
+    of Akasha on the server counts only the checks that it runs: a check that only the computers run (server =
+    false) ran there, before the commit."""
+    from akasha.checks import needed, touches
     real = [name for name in team.required_checks if name in team.checks and team.checks[name].kind == "integration"]
     touched = touches(changed, team.data_paths)
     if not real or not touched:
         return "NOT_NEEDED", ""
-    if any(status.get(name) == "PASS" for name in real):
+    here = [name for name in real if server and name in team.computer_checks]
+    if any(needed(team.checks[name], changed, team.run_all_when) for name in here):
+        return "NOT_NEEDED", ""                        # a check of the computers ran on this change, before the commit
+    if any(status.get(name) == "PASS" for name in real if name not in here):
         return "PASS", ""
     return "FAIL", (f"the change touches {', '.join(touched[:5])}, which make data, and no check against a real store "
                     f"ran ({', '.join(real)}). Its only_when must name these files: a query that never ran is not "

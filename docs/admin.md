@@ -122,6 +122,21 @@ on:
 The CI runs once for each task, at the landing: each commit that Akasha pushes before it carries `[skip ci]`, and the
 push of the landing does not. See `[ci]` in [team-config.md](team-config.md#ci).
 
+So a test that fails shows first on GitHub, as a failed run. To see it on the computer before the push, name the same
+command as a required check of `[checks]` and give it `server = false`:
+
+```toml
+[checks]
+required = ["secrets", "tests"]
+
+[checks.tests]
+command = "python -m pytest -q"
+server = false                     # the CI of the team runs it on GitHub: the check of Akasha there leaves it out
+```
+
+`akasha check` then runs the tests before each commit, and the landing runs them again on the merged work when the
+default branch moved. The command is written in two places, here and in the workflow of the CI: keep them the same.
+
 ## Teammates
 
 Each teammate installs the plugin once, logs in with `gh auth login`, and opens the repository. In the top folder
@@ -139,7 +154,7 @@ rules, or update Akasha"). The committed `.claude/settings.json` turns the plugi
 team (its `ready` command, else its program).
 
 Codex needs Akasha as a package in the Python of its hooks: on Windows
-`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.0.7"`, elsewhere `python3 -m pip install …`.
+`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.1.0"`, elsewhere `python3 -m pip install …`.
 Codex runs Akasha as `py -3 -X utf8 -m akasha` on Windows and `python3 -m akasha` elsewhere. This install is the
 only one by hand: from Akasha 2.0.7 on, a session start of Codex installs the version of the team by itself (see
 "Change the rules, or update Akasha").
@@ -193,7 +208,7 @@ No computer takes a version that the team did not fix. `akasha setup` writes the
 | File | What it names | Who reads it |
 |:--|:--|:--|
 | `.github/akasha/.claude-plugin/marketplace.json` | The release tag of the version, as the source of the plugin | Claude Code, on each computer |
-| `AGENTS.md` | The pip line with the tag (`@v2.0.7`) | Codex |
+| `AGENTS.md` | The pip line with the tag (`@v2.1.0`) | Codex |
 
 The workflows name no version: their install step reads `[team] version` of the checkout when it runs. The shared
 settings and `CLAUDE.md` name none either.

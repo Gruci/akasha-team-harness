@@ -10,7 +10,7 @@
 엉뚱한 결과가 나오고, 아무도 시키지 않은 곳까지 바뀝니다.<br>
 Akasha 와 함께면 각자 시안 하나를 승인하고, 그것만 팀 규칙대로 만들어집니다.
 
-<img src="https://img.shields.io/badge/version-2.0.7-7c3aed" alt="버전 2.0.7">
+<img src="https://img.shields.io/badge/version-2.1.0-7c3aed" alt="버전 2.1.0">
 <a href="#라이선스"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT 라이선스"></a>
 <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 이상">
 <img src="https://img.shields.io/badge/engines-Claude%20Code%20%C2%B7%20Codex-111827" alt="엔진: Claude Code, Codex">
@@ -73,7 +73,7 @@ AI 가 분명해질 때까지 묻고, 브라우저에 시안을 띄웁니다.<br
 나머지는 AI 가 하고, 병합되면 알려 주고, 배포가 끝나면 다시 알려 줍니다.
 
 > **참고:** Python 3.11 이상(훅이 `py -3`, `python3`, `python` 순서로 찾습니다), git, GitHub, GitHub 명령줄 `gh` 가
-> 필요합니다. Codex 는 그 Python 에 `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.0.7"` 도 한 번 필요합니다
+> 필요합니다. Codex 는 그 Python 에 `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.1.0"` 도 한 번 필요합니다
 > (Windows 에서는 `py -3 -m pip install …`). 그 뒤로는 팀 버전이 바뀌면 Codex 세션이 열릴 때 저절로 맞춰집니다.
 
 * * *
@@ -239,14 +239,8 @@ domains/catalog — 상품과 가격을 보관한다
 
 | 버전 | 변경 내용 |
 |:--|:--|
-| **v2.0.7** | Codex 도 세션을 열면 팀 버전으로 저절로 맞춰짐 (pip 를 손으로 칠 일이 없음). 잘못 적힌 계획은 빌드 뒤가 아니라 검토 전에 멈춤. 표시 줄 없이 끝난 검토는 한 번 다시 묻고, 판정이 기록되지 않으면 상태에 알림. 사용량은 기록된 병합 시도부터 세고, 빠진 자료와 공유 세션에서 시간으로 배분한 호출을 표시함 |
-| **v2.0.6** | 병합된 과업의 작업 폴더가 GitHub 가 느려도 정리되고, 단계가 바뀌면 진척도를 꼭 알림 |
-| **v2.0.5** | 과업이 어디까지 왔고 얼마나 남았는지 보여 줌 |
-| **v2.0.4** | 과업이 구간마다, 정정마다 쓴 토큰을 보여 줌 |
-| **v2.0.3** | 사소한 버그 수정 |
-| **v2.0.2** | 아카샤 버전 올리기가 명령 한 번으로 |
-| **v2.0.1** | 과업이 더 빠르고 싸게 |
-| **v2.0.0** | 여럿이 동시에 만들어도 제품이 어긋나지 않게 |
+| **v2.1.0** | 팀 CI 가 돌리는 테스트가 GitHub 의 실패 알림이 되기 전에 내 컴퓨터에서 먼저 실패함: `server = false` 를 붙인 필수 검사가 커밋 전마다 돌고, 병합하러 갈 때 새 기본 브랜치가 들어왔으면 한 번 더 돎. GitHub 에서 실패하면 무엇이 실패했는지 보여 주는 명령을 알려 줌 |
+| **v2.0** | 여럿이 동시에 만들어도 제품이 어긋나지 않게. 패치(2.0.1~2.0.7): 과업이 더 빠르고 싸게, 쓴 토큰과 진척도·남은 시간을 보여 줌. 버전 올리기가 명령 한 번으로, Claude Code 와 Codex 가 팀 버전으로 저절로 맞춰짐. 잘못 적힌 계획은 검토 전에 멈춤 |
 
 이전 버전: [Releases](https://github.com/Gruci/akasha-team-harness/releases)
 

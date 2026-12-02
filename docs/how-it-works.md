@@ -540,10 +540,18 @@ landing. Each commit of a task before the landing carries `[skip ci]`: the previ
 The server asks for the review of the result, which comes after the push of the checked code, and the merge reads
 only the run of the landing: an earlier run could not pass, and nothing would read it.
 
+A check with `server = false` runs on the computers only: the CI of the team runs the same command on GitHub, and the
+check of Akasha there leaves it out. For such a check, a file that a merge of the default branch brought into the
+work copy since the checks passed last counts for `only_when`, as a changed file of the task does: the check never
+ran on it.
+
 ## The landing
 
 `akasha land <task> --wait 540` needs the approval, the passed review, passed checks on the current work, and
-`summary.md`. Then it merges the latest default branch into the task, makes the pull request ready, pushes it, and
+`summary.md`. Then it merges the latest default branch into the task. When that merge brought commits, it runs the
+checks with `server = false` on the merged work: nothing else runs them before the CI of the team. A check that
+fails there pushes nothing: the result is FAILED with the output of the check, and the merge stays in the work copy
+for the repair. The same checks run when the fetch brought other rules for them and the work is the same commit. Then the landing makes the pull request ready, pushes it, and
 follows the pull request. That push starts the run of the CI that the merge reads: its head commit carries no
 `[skip ci]`. When the merge and the move of the records made no commit (a second landing after a repair), the landing
 makes an empty one for it:

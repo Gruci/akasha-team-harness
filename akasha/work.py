@@ -198,6 +198,23 @@ def skips_ci(tree: Path) -> bool:
     return any(mark in message.lower() for mark in SKIP_MARKS) or bool(SKIP_TRAILER.search(message))
 
 
+def published(tree: Path, branch: str, default: str = "") -> bool:
+    """True when a push of the head commit brings nothing new to the branch of the task on the server: the branch
+    holds it, as git knows the branch. Git has no ref of the branch in a clone of one branch, and before the first
+    push: then the server tells. `default`: for a branch that the server does not have yet, a head that the default
+    branch holds is no work of the task either."""
+    known = f"refs/remotes/origin/{branch}"
+    if git(tree, "rev-parse", "-q", "--verify", known).returncode == 0:
+        return git(tree, "merge-base", "--is-ancestor", "HEAD", known).returncode == 0
+    there = remote_head(tree, branch)
+    if there is None:
+        return False                                  # the server did not answer: the head counts as new
+    if there:
+        return there == head(tree)
+    return bool(default) and git(tree, "merge-base", "--is-ancestor", "HEAD",
+                                 f"refs/remotes/origin/{default}").returncode == 0
+
+
 def commit(tree: Path, message: str, allow_empty: bool = False) -> bool:
     """Commit each change of the work copy. True when a commit was made."""
     if not allow_empty and not dirty(tree):

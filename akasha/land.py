@@ -99,6 +99,9 @@ def land(root: Path, task_id: str, wait: float = 0) -> tuple[str, list[str]]:
         state, told = _hand_over(root, team, task, akasha_merges)
         if state:
             return state, told
+        # The hand-over fetched: the rules of now decide which checks of the CI the merge waits for, and who merges
+        team = rules(root)
+        akasha_merges = team.server_rules == "akasha" or not github.protected(root, team)
     state, lines = follow(root, team, load(root, task_id), deadline, akasha_merges)
     return state, told + lines
 
@@ -135,6 +138,7 @@ def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool) -> tuple
     old = version.mismatch(rules(root).version, root=root)    # the rules after the fetch: a raise of the version counts
     if old:
         return BLOCKED, [old]
+    checked = work.head(tree)                         # the checks passed on this commit (_ready)
     work.pull(tree, task.branch)
     merged = repo.git(tree, "merge", "-q", "--no-edit", f"origin/{branch}")
     if merged.returncode:
@@ -147,6 +151,9 @@ def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool) -> tuple
     problem = work.restore(tree)
     if problem:
         return BLOCKED, [problem]
+    failed = _computer_checks(root, task, tree, checked)
+    if failed:
+        return failed
     # The checks hold for this commit: the checked work with the latest default branch. Akasha keeps it before the
     # push, so that a landing that stops here continues, and does not ask for the checks again
     task.checks["landed"] = work.head(tree)
@@ -162,14 +169,21 @@ def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool) -> tuple
     # and the move of the records make a commit without the mark. When they made none (a second landing after a
     # repair: the records are in the archive already), the landing makes an empty one. Else no run would start, and
     # the landing would wait for ever
-    if work.skips_ci(tree):
+    if work.skips_ci(tree) or work.published(tree, task.branch):
         work.commit(tree, f"akasha: land {task.title}", allow_empty=True)
     task.checks["landed"] = work.head(tree)
     save(root, task)
     # Ready only now: a draft is a task in work on the board, and ready asks the code owners for a review. Before the
     # push, so that the run of the push is a real run where the CI skips drafts.
     repo.gh(root, "pr", "ready", str(task.number))
-    work.push(tree, task.branch)
+    try:
+        # After checks of this computer, the push adopts no commit of the server: no check ran on such a merge
+        work.push(tree, task.branch, adopt=not rules(root).computer_checks)
+    except RuntimeError as error:
+        if not rules(root).computer_checks:
+            raise
+        return BLOCKED, [f"{error}. The branch of the task can have new commits on the server. Run `akasha land "
+                         f"{task.id}` again: it merges them, and runs the checks of this computer on the result"]
     task.status = "landing"
     task.checks["landed"] = work.head(tree)
     turn.enter(task)                                  # the end of the line of the landings (turn.py)
@@ -186,6 +200,54 @@ def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool) -> tuple
     board.forget(root)
     first = task.checks.get("first_area")              # once more at the landing: the next tasks read this code
     return "", [first] if first else []
+
+
+def _computer_checks(root: Path, task: Task, tree: Path, checked: str) -> tuple[str, list[str]] | None:
+    """After the merge brought commits: run the checks that only the computers run (server = false) on the merged
+    work, before the push. The other checks run on GitHub at the push; these run nowhere else before the CI of the
+    team, and a failure there is a failed run and a mail. Return the result of the landing when a check does not
+    pass, else None.
+
+    It runs before the landing keeps the commit (`landed`): a landing that stops in a check leaves a head that no
+    check passed on, and the next landing asks for `akasha check` (_moved). That check counts the files of the
+    merge for only_when too (flow._brought), so nothing pushes before the check ran on them."""
+    team = rules(root)                                # after the fetch: a check that the default branch added counts
+    if not team.computer_checks:
+        return None
+    anew = checks.ruled_anew(team, task.checks)       # other rules than `akasha check` ran: each check runs
+    if work.head(tree) == checked and anew is team:
+        return None                                   # the same commit and the same checks as `akasha check` passed
+    base = repo.git(tree, "merge-base", "HEAD", f"origin/{repo.default_branch(root)}").stdout.strip() or task.base
+    before = set(work.untracked(tree))
+    result = checks.run(anew, tree, checks.changed_files(tree, base), team.computer_checks,
+                        brought=repo.names(tree, "diff", "--name-only", "--no-renames", checked, "HEAD"))
+    made = sorted(set(work.untracked(tree)) - before)
+    if made:                                          # for example __pycache__ of the tests: never into a commit
+        work.exclude_files(root, made)
+    failed = [name for name, status in result.status.items() if status not in checks.PASSING]
+    files = [line.strip() for line in repo.git(tree, "status", "--porcelain").stdout.splitlines()]
+    changed = (f"the work copy changed while the checks of the landing ran ({', '.join(team.computer_checks)}): "
+               f"{'; '.join(files[:8])}. A change that a check made is no work of the task: undo it in {tree} (`git "
+               "restore --staged --worktree -- <file>`), and make the check write no file that git tracks. Keep a "
+               f"change that is work of the task. Then run `akasha check {task.id}` and land again: that check "
+               "commits what the work copy holds")
+    if failed:
+        counts = task.stats.setdefault("check_failures", {})
+        for name in failed:
+            counts[name] = counts.get(name, 0) + 1
+            trace.note(root, "check_failed", task=task.id, check=name, detail=result.details[name][-300:])
+        save(root, task)
+        usage.note_event(root, task, "back", "build")     # the repair counts as a repair of the landing
+        return FAILED_CHECK, [f"the check {', '.join(failed)} failed on this computer after the latest "
+                              f"{repo.default_branch(root)} came into the work copy. Akasha pushed nothing. Repair it "
+                              f"in the work copy, run `akasha check {task.id}`, then land again",
+                              *(result.details[name] for name in failed if result.details[name]),
+                              *([changed] if files else [])]
+    if files:
+        usage.note_event(root, task, "back", "build")
+        return BLOCKED, [changed]
+    task.checks["computer"] = checks.computer_rules(team)     # a landing again on this commit runs them no more
+    return None
 
 
 def _write(root: Path, task: Task) -> bool:
@@ -283,8 +345,24 @@ def _failed(root: Path, task: Task, view: dict, failed: list[str], cancelled: bo
     if cancelled:
         return FAILED_CHECK, [f"the check {', '.join(failed)} was cancelled on GitHub again: {view.get('url')}/checks. "
                               f"Ask an administrator: `akasha help {task.id} \"<the check was cancelled>\"`"]
-    return FAILED_CHECK, [f"the check {', '.join(failed)} failed on GitHub: {view.get('url')}/checks. Repair it in "
-                          f"the work copy, run `akasha check {task.id}`, then land again"]
+    runs = _failed_runs(view, failed)
+    read = ("Read what failed with " + " and ".join(f"`gh run view {run} --log-failed`" for run in runs)
+            + ", make it pass on this computer") if runs else "Repair it in the work copy"
+    return FAILED_CHECK, [f"the check {', '.join(failed)} failed on GitHub: {view.get('url')}/checks. {read}, run "
+                          f"`akasha check {task.id}`, then land again"]
+
+
+def _failed_runs(view: dict, failed: list[str]) -> list[str]:
+    """For each of these checks, the number of its latest run of GitHub Actions that failed. Two jobs of one
+    workflow have one run. A check of another service has no such run."""
+    found = []
+    for name in failed:
+        runs = [(str(item.get("startedAt") or ""), run.group(1)) for item in view.get("statusCheckRollup") or []
+                if (item.get("name") or item.get("context") or "") == name and _result(item) == "FAIL"
+                and (run := _RUN.search(str(item.get("detailsUrl") or "")))]
+        if runs and sorted(runs)[-1][1] not in found:
+            found.append(sorted(runs)[-1][1])
+    return found
 
 
 def _merge(root: Path, task: Task, view: dict) -> str:
@@ -360,7 +438,17 @@ def _follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: 
         if failed:
             return _failed(root, task, view, failed, cancelled=False)
         if not work.contains(tree, head, task.number):            # the checked work has commits that GitHub lacks
-            work.push(tree, task.branch)
+            try:
+                work.push(tree, task.branch, adopt=not team.computer_checks)
+            except RuntimeError as error:
+                if not team.computer_checks:
+                    raise
+                task.status = "approved"              # the next landing merges the server, and checks the result
+                save(root, task)
+                usage.note_event(root, task, "back", "build")
+                return BLOCKED, [f"{error}. The branch of the task can have new commits on the server. Run `akasha "
+                                 f"land {task.id}` again: it merges them, and runs the checks of this computer on the "
+                                 "result"]
         else:
             behind = _behind(root, view)
             passed = behind == 0 and all(value == "PASS" for value in states.values())

@@ -131,7 +131,7 @@ or DEPLOYING.
 | It says | Do |
 |:--|:--|
 | WAITING, DEPLOYING | Run the same command again. A wait behind other tasks is normal |
-| FAILED | A check failed on GitHub. Repair it, run `akasha check <task>`, and land again |
+| FAILED | A check failed: on GitHub, or on this computer after the landing merged the default branch (then nothing was pushed). For GitHub, read the run that the message names. Make the failing check pass on this computer, run `akasha check <task>`, and land again |
 | CONFLICT | Merge the default branch in the work copy as it tells, keep the changes of both sides when they add different things, check, and land again |
 | BLOCKED | Do what the message says. When an administrator approves a change of the structure first, Akasha already asked: tell the person in one sentence, and land again later |
 | ASK | Only an agent task: `akasha result <task>` |

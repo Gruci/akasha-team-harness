@@ -819,7 +819,7 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
         return checks.Result({GATE: "FAIL"}, {GATE: missing}), []
     tree = Path(task.workcopy)
     work.add_all(tree)                   # some checks list the files with git ls-files: new files must be in the index
-    if not only and _only_records(task, tree):
+    if not only and _only_records(task, tree) and not _records_checked_here(team, task, tree):
         # The checks passed on this code, and only the records changed since (summary.md, the answer of a review):
         # no check of the team runs again, here or on the server: the push of the landing runs the CI
         work.commit(tree, f"akasha: records of {task.title} [skip ci]")
@@ -828,7 +828,7 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
                  "no check again"]
         if board.available(root) and task.number and not taken(root, task):
             try:
-                work.push(tree, task.branch)
+                work.push(tree, task.branch, adopt=not team.computer_checks)
             except RuntimeError as error:
                 notes.append(f"note — {error}. The landing pushes again")
             pr.update(root, task)
@@ -838,7 +838,7 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     # The changes of the task only: after a merge of the default branch, its newer files are not changes of the task
     base = repo.git(tree, "merge-base", "HEAD", f"origin/{repo.default_branch(root)}").stdout.strip() or task.base
     changed = checks.changed_files(tree, base)
-    result = checks.run(team, tree, changed, only)
+    result = checks.run(checks.ruled_anew(team, task.checks), tree, changed, only, brought=_brought(task, tree))
     advice: list[str] = []
     maps = codemap.Pair(tree, team, root, base)       # the code now and before: each check of the product reads them
     admin = core.exempt(team, repo.me(root, kept=True))
@@ -918,11 +918,18 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     elif checks.passed(result.status) and not only:
         # No run of the CI for this push: the server asks for the review of the result, which comes after it, and
         # the merge reads only the run of the landing. The push of the landing starts that run (land._hand_over)
-        work.commit(tree, f"{task.title} [skip ci]")
+        if not work.commit(tree, f"{task.title} [skip ci]") and not work.skips_ci(tree) \
+                and not work.published(tree, task.branch, default=repo.default_branch(root)):
+            # Nothing to commit, and the head carries no skip mark and is new for the branch of the task on the
+            # server: a merge of the default branch, by the landing or by a person after a conflict. Its push would
+            # start a run of the CI before the landing. (The first commit of a task is on the default branch.)
+            work.commit(tree, f"{task.title} [skip ci]", allow_empty=True)
         task.failures = 0
         found = {} if core.exempt(team, me) else {**core.changed(team, tree, base), **sheets.changed(team, tree, base)}
+        ruled = checks.computer_rules(team)
         task.checks = {"status": result.status, "commit": work.head(tree), "at": time.strftime("%Y-%m-%d %H:%M"),
-                       **({"core": found} if found else {}), **({"first_area": first} if first else {})}
+                       **({"core": found} if found else {}), **({"first_area": first} if first else {}),
+                       **({"computer": ruled} if ruled else {})}
         if found:
             notes.append(f"core — the task changes {', '.join(found)}: existing lines of code that other areas use, "
                          "or the map of the product. The landing waits for an approval of an administrator, and "
@@ -932,7 +939,9 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
             notes.append(f"note — @{holder} holds task {task.id} now, so Akasha did not push. Run `akasha tidy`")
         elif board.available(root) and task.number:
             try:
-                work.push(tree, task.branch)
+                # After checks that only this computer runs, the push adopts no commit of the server: no check
+                # ran on such a merge. The landing merges it, and runs these checks on the result
+                work.push(tree, task.branch, adopt=not team.computer_checks)
             except RuntimeError as error:
                 notes.append(f"note — {error}. The landing pushes again")
             pr.update(root, task)
@@ -941,6 +950,29 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
         usage.note_event(root, task, "check", verdict="FAIL" if failed else "PASS" if checks.passed(result.status)
                          else "NONE")
     return result, notes
+
+
+def _brought(task: Task, tree: Path) -> list[str]:
+    """The files that commits brought into the work copy since the checks passed last: a merge of the default
+    branch, by the landing or by a person after a conflict. `akasha check` makes the commits of the task itself, so
+    these files are no change of the task, and the checks never ran on them."""
+    passed = str(task.checks.get("commit") or "")
+    if not passed or repo.git(tree, "cat-file", "-e", f"{passed}^{{commit}}").returncode:
+        return []
+    return repo.names(tree, "diff", "--name-only", "--no-renames", passed, "HEAD")
+
+
+def _records_checked_here(team: Team, task: Task, tree: Path) -> bool:
+    """True when a change of the records alone still needs the checks: the team has a check that only the
+    computers run, so the CI of the landing does not run it for Akasha, and a commit brought the records (a pull
+    at the landing), or that check names these files in its only_when."""
+    if not team.computer_checks:
+        return False
+    if _brought(task, tree) or checks.ruled_anew(team, task.checks) is not team:
+        return True
+    moved = checks.changed_files(tree, str(task.checks.get("commit") or ""))
+    return any(team.checks[name].only_when and checks.needed(team.checks[name], moved, team.run_all_when)
+               for name in team.computer_checks)
 
 
 def _only_records(task: Task, tree: Path) -> bool:

@@ -29,7 +29,7 @@ LABEL = "akasha"                             # the label of each pull request of
 HELP_LABEL = "akasha-help"                   # a task that waits for an administrator
 SERVER_RULES = ("github", "akasha")          # who stops a merge without the checks: GitHub, or Akasha on each computer
 GUIDE_STEPS = ("join", "preview", "plan", "build", "review")
-CHECK_KEYS = ("command", "cwd", "only_when", "command_windows", "ready", "kind")
+CHECK_KEYS = ("command", "cwd", "only_when", "command_windows", "ready", "kind", "server")
 CHECK_KINDS = ("", "integration")            # integration: the check runs against a real store, for example a
 #                                              database
 CHECK_SETTINGS = ("required", "setup", "run_all_when")
@@ -104,6 +104,8 @@ class Check:
     command_windows: str = ""                # the command on Windows, for cmd.exe
     ready: str = ""                          # a command that passes when this computer can run the check (doctor)
     kind: str = ""                           # "integration": it runs against a real store, for example a database
+    server: bool = True                      # False: only the computers run it. The CI of the team runs the same on
+    #                                          the server, so the check of Akasha there leaves it out
 
 
 @dataclass(frozen=True)
@@ -163,6 +165,12 @@ class Team:
         """The folders that hold the records of the tasks: of the tasks in work, and the archive. They hold no
         code: a listing of the files of the repository leaves them out."""
         return (self.records_dir, self.archive_dir)
+
+    @property
+    def computer_checks(self) -> tuple[str, ...]:
+        """The required checks that only the computers run (server = false): the check of Akasha on the server
+        leaves them to the CI of the team."""
+        return tuple(name for name in self.required_checks if name in self.checks and not self.checks[name].server)
 
     @property
     def status_checks(self) -> tuple[str, ...]:
@@ -266,11 +274,16 @@ def _check(name: str, value: object, unknown: list[str]) -> Check:
     kind = value.get("kind", "")
     if kind not in CHECK_KINDS:
         raise ConfigError(f'{CONFIG_FILE}: {where} kind must be "integration": the check runs against a real store')
+    server = value.get("server", True)
+    if not isinstance(server, bool):
+        raise ConfigError(f"{CONFIG_FILE}: {where} server must be true or false: false when only the computers run "
+                          "the check, because the CI of the team runs the same on the server")
     return Check(command=_text(value.get("command"), f"{where} command"),
                  cwd=_relative(value.get("cwd", "."), f"{where} cwd", "frontend"), only_when=only_when,
                  command_windows=_text(value["command_windows"], f"{where} command_windows")
                  if "command_windows" in value else "",
-                 ready=_text(value["ready"], f"{where} ready") if "ready" in value else "", kind=kind)
+                 ready=_text(value["ready"], f"{where} ready") if "ready" in value else "", kind=kind,
+                 server=server)
 
 
 def _runs_on(value: object) -> tuple[str, ...]:

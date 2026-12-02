@@ -5,10 +5,11 @@ Each command runs in the shell of the operating system: cmd.exe on Windows, /bin
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import locale
 import os
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from akasha import config, secrets, version
@@ -139,18 +140,26 @@ def command(check: Check) -> str:
     return check.command_windows if WINDOWS and check.command_windows else check.command
 
 
-def run(team: Team, tree: Path, changed: list[str], only: tuple[str, ...] = ()) -> Result:
+def run(team: Team, tree: Path, changed: list[str], only: tuple[str, ...] = (), server: bool = False,
+        brought: list[str] = ()) -> Result:
     """Run each required check, or only the checks `only`. A required check without a command is SKIP, and SKIP is
-    not a pass."""
+    not a pass. `server`: the check of Akasha on the server leaves out the checks that only the computers run
+    (server = false). `brought`: files that are no change of the task and came into the work copy since the checks
+    passed last, for example with a merge of the default branch. They count for only_when of a check that only the
+    computers run: it never ran on them, and nothing else runs it for Akasha. The server runs the other checks on
+    the changes of the task alone, so the computer does the same."""
     result = Result()
     for name in team.required_checks:
         if only and name not in only:
+            continue
+        if server and name in team.computer_checks:
             continue
         if name == "secrets":
             status, detail = secrets_status(tree, changed)
         elif name not in team.checks:
             status, detail = "SKIP", f"{CONFIG_FILE} has no command for the check {name}"
-        elif not needed(team.checks[name], changed, team.run_all_when):
+        elif not needed(team.checks[name], [*changed, *brought] if name in team.computer_checks else changed,
+                        team.run_all_when):
             status, detail = "NOT_NEEDED", "no changed file matches only_when"
         elif not (tree / team.checks[name].cwd).is_dir():
             status, detail = "FAIL", f"the folder {team.checks[name].cwd} of the check {name} does not exist"
@@ -158,6 +167,27 @@ def run(team: Team, tree: Path, changed: list[str], only: tuple[str, ...] = ()) 
             status, detail = shell(command(team.checks[name]), tree / team.checks[name].cwd)
         result.status[name], result.details[name] = status, detail
     return result
+
+
+def computer_rules(team: Team) -> str:
+    """A digest of the checks that only the computers run, as the rules have them, or "" without such a check. The
+    landing compares it with the rules that `akasha check` ran: a fetch can bring a new check or another command
+    while the work stays the same commit."""
+    if not team.computer_checks:
+        return ""
+    text = repr([(name, team.checks[name]) for name in team.computer_checks]) + repr(team.run_all_when)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def ruled_anew(team: Team, task_checks: dict) -> Team:
+    """The rules for a run of the checks. When the checks of the task passed under other rules for the checks of
+    the computers than the rules of now (a fetch brought a new check or another command), each of these checks runs
+    once without its only_when: the files that it would name can be in the work already, as no change since the
+    last pass. Else the rules as they are."""
+    if not task_checks.get("commit") or computer_rules(team) == str(task_checks.get("computer") or ""):
+        return team
+    return replace(team, checks={name: replace(check, only_when=()) if name in team.computer_checks else check
+                                 for name, check in team.checks.items()})
 
 
 def passed(status: dict[str, str]) -> bool:
@@ -206,7 +236,7 @@ def ci(team: Team, root: Path, base: str, author: str = "", head: str = "") -> R
         status, detail = shell(team.setup, root)
         if status != "PASS":
             return Result({"setup": status}, {"setup": detail})
-    result = run(team, root, changed)
+    result = run(team, root, changed, server=True)
     from akasha import quick, screen              # they use this module
     found = quick.server(team, root, base, changed)
     if found:
@@ -240,7 +270,7 @@ def ci(team: Team, root: Path, base: str, author: str = "", head: str = "") -> R
         for name, status in status_of.items():
             result.status[name] = status
             result.details[name] = "\n".join([details[name], *(notes if status == "FAIL" else [])]).strip()
-        real, why = product.integration(team, changed, result.status)
+        real, why = product.integration(team, changed, result.status, server=True)
         if real != "NOT_NEEDED":
             result.status[product.INTEGRATION], result.details[product.INTEGRATION] = real, why
     return result
