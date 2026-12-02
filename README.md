@@ -240,8 +240,8 @@ person can tune the harness freely.
 
 | Version | Changes |
 |:--|:--|
-| **v2.1.0** | A test that the CI of the team runs fails on the computer first, not as a failed run on GitHub: a required check with `server = false` runs before each commit, and again at the landing after a newer default branch came in. A failed run on GitHub names the command that shows what failed |
-| **v2.0** | The product stays consistent while many people build it at the same time. Its patches (2.0.1 to 2.0.7): a task is faster and costs less, shows its tokens, how far it is, and how long it still takes; raising the version takes one command, and Claude Code and Codex move to the version of the team by themselves; a plan that is written wrong stops before its review |
+| **v2.1.0** | A test fails on the computer first, not as a failed run on GitHub |
+| **v2.0** | The product stays consistent while many people build it at the same time. Patches 2.0.1 to 2.0.7: a task is faster, costs less, and shows its tokens and how far it is |
 
 Earlier versions: [Releases](https://github.com/Gruci/akasha-team-harness/releases)
 
