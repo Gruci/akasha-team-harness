@@ -10,7 +10,7 @@
 엉뚱한 결과가 나오고, 아무도 시키지 않은 곳까지 바뀝니다.<br>
 Akasha 와 함께면 각자 시안 하나를 승인하고, 그것만 팀 규칙대로 만들어집니다.
 
-<img src="https://img.shields.io/badge/version-2.1.0-7c3aed" alt="버전 2.1.0">
+<img src="https://img.shields.io/badge/version-2.1.1-7c3aed" alt="버전 2.1.1">
 <a href="#라이선스"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT 라이선스"></a>
 <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 이상">
 <img src="https://img.shields.io/badge/engines-Claude%20Code%20%C2%B7%20Codex-111827" alt="엔진: Claude Code, Codex">
@@ -73,7 +73,7 @@ AI 가 분명해질 때까지 묻고, 브라우저에 시안을 띄웁니다.<br
 나머지는 AI 가 하고, 병합되면 알려 주고, 배포가 끝나면 다시 알려 줍니다.
 
 > **참고:** Python 3.11 이상(훅이 `py -3`, `python3`, `python` 순서로 찾습니다), git, GitHub, GitHub 명령줄 `gh` 가
-> 필요합니다. Codex 는 그 Python 에 `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.1.0"` 도 한 번 필요합니다
+> 필요합니다. Codex 는 그 Python 에 `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.1.1"` 도 한 번 필요합니다
 > (Windows 에서는 `py -3 -m pip install …`). 그 뒤로는 팀 버전이 바뀌면 Codex 세션이 열릴 때 저절로 맞춰집니다.
 
 * * *
@@ -239,8 +239,25 @@ domains/catalog — 상품과 가격을 보관한다
 
 | 버전 | 변경 내용 |
 |:--|:--|
+| **v2.1.1** | 2.1.0 마이너 버그 수정 |
 | **v2.1.0** | 커밋 전 테스트 단계 추가 |
-| **v2.0** | 여럿이 동시에 만들어도 제품이 어긋나지 않음. 패치 2.0.1~2.0.7: 과업이 더 빠르고 싸지고, 쓴 토큰과 진척도를 보여 줌 |
+| **v2.0.0** | 여럿이 동시에 만들어도 제품이 어긋나지 않음 |
+
+<details>
+<summary>v2.1.1 에서 고친 것</summary>
+
+- 턴 끝 훅이 단계마다 턴을 멈추던 것. 이제 사용자를 기다릴 때만 멈춥니다
+- 결과 검토 뒤 과업이 구현 단계로 돌아가 보이고, 첫 병합이 검사를 다시 요구하던 것
+- 검사 중에 쓴 `summary.md` 가 `.git/info/exclude` 에 들어가던 것
+- 작업 폴더 안에서 시작한 병합이 병합 뒤 그 폴더를 지우지 못하던 것
+- 취소한 과업의 브랜치가 서버에 남던 것
+- GitHub 가 PR 갱신을 받지 않아도 이유를 알리지 않던 것. gh 2.73 미만에서 일어나며, `akasha doctor` 가 알립니다
+- 이어받은 과업이 계획 전 단계로 돌아가도 알리지 않던 것
+- 이어준 과업을 이어받은 컴퓨터에서 다음 세션 시작 때 작업 폴더가 지워질 수 있던 것
+- 사용량 집계가 Claude Code 내부 에이전트를 「읽지 못한 에이전트」로 세고, 이름 붙은 에이전트를 「기타」로 세던 것
+- 작업 에이전트가 `summary.md` 를 쓰지 못하던 것. 이제 메인 세션이 씁니다
+
+</details>
 
 이전 버전: [Releases](https://github.com/Gruci/akasha-team-harness/releases)
 

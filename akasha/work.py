@@ -251,6 +251,11 @@ def delete_remote(tree: Path, branch: str, head: str) -> str:
     request: a new task of the same name has another commit there, and its branch stays. A branch that is gone
     is no problem. Return a problem, or "". The step can run again."""
     now = remote_head(tree, branch)
+    if now and not re.fullmatch(r"[0-9a-f]{40}", head or ""):
+        # GitHub did not tell the head of the pull request: the branch can be the one of the task. It stays, with
+        # a problem, so that the task stays and a later step asks again
+        return (f"the branch {branch} of the merged task stays on the server (GitHub did not tell the commit of its "
+                "pull request), so the name of the task is not free yet. `akasha tidy` deletes it again")
     if now == "" or (now and now != head):
         return ""                                      # gone, or the branch of a newer task of the same name
     done = git(tree, "push", "-q", f"--force-with-lease=refs/heads/{branch}:{head}", "origin",
@@ -319,6 +324,27 @@ def _registered(root: Path, path: Path) -> bool:
                for line in listed.splitlines() if line.startswith("worktree "))
 
 
+def leave(root: Path) -> str:
+    """How a session frees a work copy that its shell keeps. The shell of a command keeps the folder that it started
+    in until the command ends, also after a `cd` in the same line (Windows with Git Bash, measured 2026-12-03), and
+    Claude Code starts each command in the folder of the last `cd` of the session."""
+    return (f"run `cd {root}` as a command of its own (a `cd` in the line of another command frees nothing: the "
+            "shell keeps the folder that it started in)")
+
+
+def kept(root: Path, path: Path) -> str:
+    """The problem of a folder that the system did not remove, with the answer of the system: it names the file that
+    a program holds."""
+    try:
+        shutil.rmtree(path)
+        return ""
+    except OSError as error:
+        why = f"{error.strerror or error}" + (f": {error.filename}" if error.filename else "")
+    return (f"the system did not remove {path} ({why}): a program still uses it. When that is the shell of this "
+            f"session, {leave(root)}, then run `akasha tidy`. Else close the program, then run `akasha tidy` or "
+            "remove the folder")
+
+
 def remove(root: Path, path: Path, branch: str, force: bool = False) -> str:
     """Remove the work copy and the local branch. Return a problem, or "" when the folder is gone."""
     if path.is_dir() and not force and dirty(path) and not unsaved(path):
@@ -331,7 +357,7 @@ def remove(root: Path, path: Path, branch: str, force: bool = False) -> str:
                 return f"git cannot remove the work copy {path}: {done.stderr.strip()[:200]}"
             shutil.rmtree(path, ignore_errors=True)            # git let go of it: what is left is no work copy
             if path.is_dir():
-                return f"a program still uses files in {path}: close it, then run `akasha tidy` or remove the folder"
+                return kept(root, path)
     git(root, "worktree", "prune")
     if branch:
         git(root, "branch", "-D", branch)

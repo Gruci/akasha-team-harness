@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
-from akasha.config import LABEL
-from akasha.repo import gh, gh_json
+from akasha.config import LABEL, STATE_DIR
+from akasha.repo import gh, gh_json, said, write_whole
 from akasha.task import SUMMARY, Task, block, record, records, with_stat
 
 DRAFT_TEXT = ("This task is in progress with Akasha. The person who holds it approves its preview first; the AI then "
@@ -140,23 +141,91 @@ def create(root: Path, task: Task, base: str) -> str:
     return done.stdout.strip().splitlines()[-1]
 
 
+REFUSED = STATE_DIR / "pr_refused"            # why GitHub did not take the last update of a pull request: <number>.txt
+# `gh pr edit` of a gh before 2.73 asks GitHub for the classic projects of the pull request each time. GitHub.com
+# removed them and answers the whole query with this error, so each update of that computer fails, from
+# `akasha start` on
+OLD_GH = "Projects (classic)"
+
+
+def _kept(root: Path, number: int) -> str:
+    try:
+        return (root / REFUSED / f"{number}.txt").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def _keep(root: Path, task: Task, why: str) -> bool:
+    """Keep why the last update of the pull request of the task failed, or with "" that it worked. The file stays
+    for the next command (`refused`, `akasha doctor`), and the trace gets one line for each new reason: a landing
+    asks again every few seconds. Each pull request has its own file, so two tasks that fail at the same moment
+    both keep their reason. False with a reason, True without one: what the update returns."""
+    if _kept(root, task.number) != why:
+        path = root / REFUSED / f"{task.number}.txt"
+        try:
+            if why:
+                from akasha import trace
+                trace.note(root, "pr_update_failed", task=task.id, number=task.number, detail=why)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                write_whole(path, why + "\n")
+            else:
+                path.unlink(missing_ok=True)
+        except OSError:
+            pass                                      # the reason is a help for the person: it stops no step
+    return not why
+
+
+def _edit(root: Path, task: Task, *args: str) -> bool:
+    """Run `gh pr edit` on the pull request of the task, and keep what gh told when it failed."""
+    done = gh(root, "pr", "edit", str(task.number), *args)
+    return _keep(root, task, f"gh said: {said(done) or f'nothing, and ended with the code {done.returncode}'}"
+                 if done.returncode else "")
+
+
+def refused(root: Path, task: Task) -> str:
+    """Why GitHub did not take the last update of the pull request of the task, or "". A task of an agent account
+    waited at its landing without an end, and nobody could see why: the update dropped the words of gh (2.1.0)."""
+    why = _kept(root, task.number)
+    if OLD_GH in why:
+        why += ". The gh of this computer is too old for GitHub: update gh to 2.73 or newer"
+    return f" The reason: {why}." if why else ""
+
+
+def forget(root: Path, task: Task) -> None:
+    """The task leaves this computer: its pull request is no more a thing that this computer updates."""
+    if task.number:
+        _keep(root, task, "")
+
+
 def update(root: Path, task: Task) -> bool:
-    """Write the state of the task into its pull request. False when gh fails: the next step writes it again."""
+    """Write the state of the task into its pull request. False when gh fails: the next step writes it again, and
+    `refused` tells why."""
     if not task.number:
         return False
     _progress(root, task)
-    return gh(root, "pr", "edit", str(task.number), "--title", task.title, "--body", body(task)).returncode == 0
+    return _edit(root, task, "--title", task.title, "--body", body(task))
 
 
 def put_stat(root: Path, task: Task, name: str) -> bool:
     """Write one entry of the stats of the task into the block of its pull request, and nothing else: the title
     and the text stay as GitHub has them now, also what a person changed there. False when GitHub did not give
-    the pull request, it has no block, or the write failed."""
+    the pull request, it has no block, or the write failed: `refused` tells which."""
     if not task.number:
         return False
-    found = gh_json(root, "pr", "view", str(task.number), "--json", "body")
-    body = with_stat(str(found.get("body") or ""), name, task.stats.get(name)) if isinstance(found, dict) else ""
-    return bool(body) and gh(root, "pr", "edit", str(task.number), "--body", body).returncode == 0
+    asked = gh(root, "pr", "view", str(task.number), "--json", "body")
+    if asked.returncode:
+        return _keep(root, task, "gh did not give the text of the pull request: "
+                                 f"{said(asked) or f'it ended with the code {asked.returncode}'}")
+    try:
+        found = json.loads(asked.stdout or "null")
+    except ValueError:
+        found = None
+    if not isinstance(found, dict):
+        return _keep(root, task, "gh gave the text of the pull request in a form that Akasha cannot read")
+    body = with_stat(str(found.get("body") or ""), name, task.stats.get(name))
+    if not body:
+        return _keep(root, task, "the text of the pull request has no block of Akasha any more")
+    return _edit(root, task, "--body", body)
 
 
 def view(root: Path, task: Task) -> dict | None:

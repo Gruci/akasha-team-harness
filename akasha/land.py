@@ -23,8 +23,8 @@ from pathlib import Path
 from akasha import (agent, archive, board, checks, core, github, pr, quick, repo, review, trace, turn, usage, version,
                     work)
 from akasha.config import Team
-from akasha.flow import BRANCH_GONE, ask_help, drop, gate, pending, rules, taken
-from akasha.task import SUMMARY, Task, load, record, records, save
+from akasha.flow import BRANCH_GONE, ask_help, drop, gate, pending, records_only, rules, save_records, taken
+from akasha.task import SUMMARY, Task, load, outside, own_records, record, records, save
 
 POLL_SECONDS = 15
 DEPLOY_GRACE = 120             # seconds after the merge before Akasha decides that no deployment started
@@ -93,6 +93,10 @@ def land(root: Path, task_id: str, wait: float = 0) -> tuple[str, list[str]]:
     akasha_merges = team.server_rules == "akasha" or not github.protected(root, team)
     told: list[str] = []
     if task.status != "landing":
+        if not gate(task) and records_only(task, team):
+            # The answer of the review of the result, or the summary, is in no commit yet: the checks passed on the
+            # code, so the landing saves the records itself, and asks for no check again
+            told = save_records(root, team, task, push=False)
         problem = _ready(task) or _core(root, team, task)
         if problem:
             return BLOCKED, [problem]
@@ -221,7 +225,7 @@ def _computer_checks(root: Path, task: Task, tree: Path, checked: str) -> tuple[
     before = set(work.untracked(tree))
     result = checks.run(anew, tree, checks.changed_files(tree, base), team.computer_checks,
                         brought=repo.names(tree, "diff", "--name-only", "--no-renames", checked, "HEAD"))
-    made = sorted(set(work.untracked(tree)) - before)
+    made = sorted(path for path in set(work.untracked(tree)) - before if outside(path, own_records(task)))
     if made:                                          # for example __pycache__ of the tests: never into a commit
         work.exclude_files(root, made)
     failed = [name for name, status in result.status.items() if status not in checks.PASSING]
@@ -410,7 +414,8 @@ def _follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: 
                 turn.back(root, task)
         if not _write(root, task):                    # the pull request still names the old folder of the records
             if time.monotonic() >= deadline:
-                return WAITING, ["GitHub did not take the update of the pull request. " + AGAIN.format(task=task.id)]
+                return WAITING, [f"GitHub did not take the update of the pull request.{pr.refused(root, task)} "
+                                 + AGAIN.format(task=task.id)]
             time.sleep(POLL_SECONDS)
             continue
         if _moved(task):                              # for example an edit while the landing waits in the background
@@ -523,9 +528,12 @@ def _late(task: Task, view: dict, states: dict[str, str], waits: str = "") -> tu
 
 
 def _finish(root: Path, team: Team, task: Task, state: str, view: dict, deadline: float) -> tuple[str, list[str]]:
-    task.status, task.checks["head"] = state.lower(), str(view.get("headRefOid") or "?")
+    head = str(view.get("headRefOid") or "?")
+    again = task.status == state.lower()              # a landing before this one saw the end, with or without the head
+    task.status, task.checks["head"] = state.lower(), head
     save(root, task)
-    usage.note_event(root, task, state.lower(), "")
+    if not again:                                     # a task that stays for tidy ends once
+        usage.note_event(root, task, state.lower(), "")
     if state == MERGED:
         _count_again(root, task)
     # The branch of a merged task leaves the server, so that a new task can take the name. An auto-merge of gh
@@ -537,7 +545,10 @@ def _finish(root: Path, team: Team, task: Task, state: str, view: dict, deadline
         # stays on the server until tidy asks GitHub about it
         task.checks["branch"] = BRANCH_GONE
         save(root, task)
-    problem = drop(root, task, server=task.checks["head"])
+    # A task whose branch is still on the server stays on this computer: it is what lets `akasha tidy` ask GitHub
+    # and delete the branch. Without it the branch of a closed pull request, and one that git could not delete,
+    # stayed on the server for good
+    problem = _leave(root, task)
     used = usage.line(task) if state == MERGED else ""     # from the stats: what the pull request carries
     lines = [f"task {task.id} {state.lower()}: {task.pr}"] + [line for line in (problem, kept, used) if line]
     if state != MERGED or not team.deploy_workflow:
@@ -551,6 +562,13 @@ def _finish(root: Path, team: Team, task: Task, state: str, view: dict, deadline
     save(root, task)
     deployed, more = _deploy(root, team, task, deadline)
     return deployed, lines + more
+
+
+def _leave(root: Path, task: Task) -> str:
+    """Remove the ended task from this computer when its branch left the server. Return a problem, or ""."""
+    if task.checks.get("branch") != BRANCH_GONE:
+        return ""
+    return drop(root, task, server=str(task.checks.get("head") or "?"))
 
 
 def _count_again(root: Path, task: Task) -> None:
@@ -598,7 +616,7 @@ def _deploy(root: Path, team: Team, task: Task, deadline: float) -> tuple[str, l
         if done_now or (late and not latest):
             task.checks.pop("merge", None)            # the task is an ended merged task again
             save(root, task)
-            drop(root, task, server=str(task.checks.get("head") or "?"))
+            _leave(root, task)
         if done_now:
             if str(latest.get("conclusion") or "").lower() == "success":
                 return _verify(root, team, task, latest)

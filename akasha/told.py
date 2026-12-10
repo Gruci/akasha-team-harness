@@ -2,8 +2,9 @@
 
 The skill asks the main session for the four lines of the progress each time the stage changes (progress.py). A text
 in a skill stops nothing, so the hook at the end of a turn (hooks.on_stop) compares the stage of each task of the
-session with the one here. When it differs, the hook keeps the new one and sends the lines back to the session,
-which then gives them to the person before the turn ends.
+session with the one here. When it differs, the hook keeps the new one. When the task waits for the person at the
+new stage, the hook also sends the lines back to the session, which then gives them to the person before the turn
+ends. No other stage stops a turn.
 
 The stage is in a file of its own, one for each task, and not in the record of the task. The hook runs at the end of
 each turn, also while a command or a worker of the same task writes that record: a second writer of the record would

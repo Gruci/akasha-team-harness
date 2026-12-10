@@ -409,7 +409,7 @@ def unrecorded(root: Path, payload: dict, recorded: list[tuple[str, str]], stale
     no digest: the reviewer has the digest of the version that it read, and a digest from here would let it mark a
     version that it did not read. It asks for the whole answer again, not for the mark alone: the hook reads the
     last round of the transcript, and the table of the round before may not be in it."""
-    reviewer = str(payload.get("agent_type") or "").split(":")[-1] == REVIEWER
+    reviewer = usage.kind_of(payload).split(":")[-1] == REVIEWER
     if recorded or not reviewer:
         return ""
     again = not payload.get("stop_hook_active")
@@ -527,7 +527,7 @@ def on_subagent_stop(root: Path, payload: dict, agent: str = "claude",
     its rules ask for a separate reviewer. A PASS mark without a passed row for each item counts as CHANGES. A KEPT row
 counts as the row of the last review only when that row passed. `stale` takes each task whose mark named another
     version, and so recorded nothing (unrecorded)."""
-    if agent == "claude" and str(payload.get("agent_type") or "").split(":")[-1] != REVIEWER:
+    if agent == "claude" and usage.kind_of(payload).split(":")[-1] != REVIEWER:
         return ""
     said, handback = _answers(str(payload.get("agent_transcript_path") or ""))
     # Each text of the round counts, also when the last message is only a short report: the table of the items can

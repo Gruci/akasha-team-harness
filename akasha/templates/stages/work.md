@@ -52,14 +52,18 @@ of the test. A new public name of an entry file has one line that tells what it 
 marks of the preview into the product.
 
 Run `<Akasha command> check <task>` and repair each failure as its message tells. Never make a check weaker to pass
-it. When the change needs a file that no step names, or the plan must change in another way, stop and return that:
-the plan needs its review again, and the main session decides. To add a test never needs a new step.
+it. A check can run for minutes, and the shell can move it to the background: wait until it ends. While it runs,
+write or change no file in the work copy. Akasha keeps a new file that appears during the check out of each commit
+on this computer, as a file that the check made. When the change needs a file that no step names, or the plan must
+change in another way, stop and return that: the plan needs its review again, and the main session decides. To add
+a test never needs a new step.
 
-When the check passes, write `summary.md` in the records folder, in the language of the person: why, what changed,
-and how to undo it when a revert is not enough. Write the part `## Build` of the notes, and run the check once more:
-it saves them. Then return: the main session asks the reviewer to review the result. When the request brings the
-findings of that review, repair the code, correct `summary.md` and your part of the notes where the repair changed
-them, and run the check again.
+When the check passes, write the part `## Build` of the notes, and run the check once more: it saves them. Write no
+`summary.md`: Claude Code refuses a subagent that writes a file of this name, and the main session writes it from
+your part of the notes. So that part holds what the summary needs: `### Decisions` tells why the change is as it is,
+and how to undo it when a revert is not enough. Then return: the main session asks the reviewer to review the
+result. When the request brings the findings of that review, repair the code, correct your part of the notes where
+the repair changed them, and run the check again. When `summary.md` is there, correct it too, with the Edit tool.
 
 Return the output of `<Akasha command> status <task> --brief`, then at most five lines: what you did, each rule that
 you proposed or each file that you changed, and each question for the person.

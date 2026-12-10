@@ -10,7 +10,7 @@ When people who don't code build with AI on their own, the product drifts:<br>
 odd results, and changes nobody asked for.<br>
 With Akasha, each person approves one preview, and only that gets built, under your team's rules.
 
-<img src="https://img.shields.io/badge/version-2.1.0-7c3aed" alt="Version 2.1.0">
+<img src="https://img.shields.io/badge/version-2.1.1-7c3aed" alt="Version 2.1.1">
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license"></a>
 <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 or later">
 <img src="https://img.shields.io/badge/engines-Claude%20Code%20%C2%B7%20Codex-111827" alt="Engines: Claude Code and Codex">
@@ -73,7 +73,7 @@ Approve it in your own words, in any language, or tell what to change.<br>
 The AI does the rest, and tells you when the change is merged and when it is live.
 
 > **NOTE:** Python 3.11 or later (the hooks find it as `py -3`, `python3`, or `python`), git, GitHub, and the GitHub
-> CLI `gh`. Codex also needs `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.1.0"` in that Python
+> CLI `gh`. Codex also needs `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.1.1"` in that Python
 > once (on Windows `py -3 -m pip install …`). After that a session start of Codex installs the version of the team by itself.
 
 * * *
@@ -240,8 +240,24 @@ person can tune the harness freely.
 
 | Version | Changes |
 |:--|:--|
+| **v2.1.1** | Minor bug fixes of 2.1.0 |
 | **v2.1.0** | A test step before the commit |
-| **v2.0** | The product stays consistent while many people build it at the same time. Patches 2.0.1 to 2.0.7: a task is faster, costs less, and shows its tokens and how far it is |
+| **v2.0.0** | The product stays consistent while many people build it at the same time |
+
+<details>
+<summary>What v2.1.1 repairs</summary>
+
+- The hook at the end of a turn stopped a turn at each new stage. It stops a turn only when the task waits for the person
+- After the review of the result, a task showed the build again, and the first landing asked for a check again
+- A `summary.md` that was written while a check ran went into `.git/info/exclude`
+- A landing that started in its work copy could not remove that folder after the merge
+- The branch of a cancelled task stayed on the server
+- Akasha did not tell why GitHub did not take an update of a pull request. This occurs with a gh before 2.73, and `akasha doctor` tells it
+- A task that was resumed came back before its plan, and nothing told it
+- After a handoff, the next session start could remove the work copy on the computer that resumed the task
+- The usage counted the agents of Claude Code itself as agents that Akasha did not read, and an agent with a name as "other"
+- The worker could not write `summary.md`. The main session writes it
+</details>
 
 Earlier versions: [Releases](https://github.com/Gruci/akasha-team-harness/releases)
 

@@ -308,10 +308,11 @@ and where the task works. `akasha status <task> --brief` gives them, and the mai
 when the stage changes, after each step of an agent, and when the person asks. The pull request shows the same at
 its top, and the board one line for each task.
 
-In Claude Code a hook holds the session to it. When a turn of the main session ends while a task of the session is
-at another stage, or in another state of its stage, than the session told last, the hook sends the four lines back,
-and the session gives them before the turn ends: once for each new stage. It does not do so for an agent task: the
-relay sends the last answer of such a turn to the person. Codex has no such hook yet.
+In Claude Code a hook holds the session to it where the person must act. When a turn of the main session ends
+while a task of the session waits for the person, and the session did not tell the person so, the hook sends the
+four lines back, and the session gives them before the turn ends: once for each wait. A stage where the task works
+stops no turn. It does not do so for an agent task: the relay sends the last answer of such a turn to the person.
+Codex has no such hook yet.
 
 | Line | What it tells | How Akasha knows it |
 |:--|:--|:--|

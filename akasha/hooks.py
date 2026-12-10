@@ -18,13 +18,15 @@ from collections.abc import Callable
 from pathlib import Path
 
 from akasha import (agent, approval, board, checks, config, flow, progress, repo, review, secrets, told, trace, usage,
-                    version)
+                    version, work)
 from akasha.checks import matches
 from akasha.guard import check_command, check_edit, folders, harmless
-from akasha.task import Task, all_local, records
+from akasha.task import Task, all_local, load, records
 
 SHELL_TOOLS = ("Bash", "PowerShell", "shell", "exec_command", "local_shell")
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch")
+# A command of Akasha that lands a task, with the name of the task: `akasha_run.py land <task>`, `-m akasha land <task>`
+LANDS = re.compile(r"""(?:akasha_run\.py["']?|-m\s+akasha|\bakasha)\s+land\s+["']?([\w.-]+)""")
 # Each file that a patch changes: it adds, updates, or deletes a file, and it can move the updated file
 _PATCH_FILE = re.compile(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$", re.M)
 UNREAD_PATCH = ("Akasha stopped this patch: it could not read the files of the patch. Name each file in a line "
@@ -299,10 +301,12 @@ def session_start(root: Path, session: str = "", agent: str = "claude", folder: 
 
 
 def on_stop(root: Path, payload: dict) -> int:
-    """The end of a turn of the main session: when a task of this session is at another stage than the session told
-    the person last (told.py), send the lines of its progress back, so that the session gives them before the turn
-    ends. Each new stage stops one turn, once. The record of the task stays as it is: a command of the task can run
-    at the same time.
+    """The end of a turn of the main session: when a task of this session waits for the person now, and the session
+    did not tell the person so (told.py), send the lines of its progress back, so that the session gives them
+    before the turn ends. Only the turn of the person stops a turn, once. A stage where the task works stops none:
+    the session gives those lines itself (the skill asks for them), and a turn that the hook stops for each stage
+    reads as a loop (2.0.6 to 2.1.0). The record of the task stays as it is: a command of the task can run at the
+    same time.
 
     Nothing stops a turn that this hook continued, a task of another session, and an agent task: the relay of an
     agent account sends the last answer of the turn to the person, and that answer is the text of `akasha result`."""
@@ -325,13 +329,13 @@ def on_stop(root: Path, payload: dict) -> int:
         told.write(root, task.id, now)                # before the answer: a stage stops a turn only once
         # The percent and the bar are the same in each language: an answer that holds them gave the lines
         given = f"{found.percent}%" in last and progress._bar(found.percent) in last
-        if before is not None and not given:
+        if before is not None and not given and found.state == "person":
             cards += [line.strip() for line in progress.card(found)]
     if cards:
         reason = "\n".join([
-            "[AKASHA] A task is at a new stage, and the person does not know it yet. Tell the person these lines of "
-            "the progress in their language, as they are, then end the turn. When this turn asked the person a "
-            "question, ask it again as the last line.", *cards])
+            "[AKASHA] A task waits for the person now, and the person does not know it yet. Tell the person these "
+            "lines of the progress in their language, as they are, then end the turn. When this turn asked the "
+            "person a question, ask it again as the last line.", *cards])
         print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
     return 0
 
@@ -370,6 +374,31 @@ def on_prompt(root: Path, cwd: Path, payload: dict) -> int:
     return 0
 
 
+def _lands_inside(root: Path, cwd: Path, line: str) -> str | None:
+    """The reason to stop a landing that starts in the work copy of its task, or moves there, or None. The landing
+    removes the work copy after the merge, and nothing removes a folder that the shell of the command keeps
+    (work.leave). Before this rule, one `cd` of the session into the work copy kept the folder until the next
+    session start (2.1.0)."""
+    found = LANDS.search(line)
+    if not found:
+        return None
+    try:
+        task = load(root, found.group(1))
+    except LookupError:
+        return None
+    if not task.workcopy:
+        return None
+    tree = Path(task.workcopy)
+    # Git Bash names a drive as /d/: Path reads that as a folder of the current drive
+    shown = re.sub(r"(?<![\w:.])/([A-Za-z])/", r"\1:/", line) if sys.platform == "win32" else line
+    if not any(repo.inside(folder, tree) for folder in (cwd, *folders(shown, cwd))):
+        return None
+    how = work.leave(root)
+    return (f"Akasha stopped this command because the landing removes the work copy {tree} after the merge, and it "
+            f"cannot while the command starts there or moves there. R{how[1:]}, then run the landing again with no "
+            "`cd` in its line.")
+
+
 def before_tool(root: Path, cwd: Path, tool: str, tool_input: dict, here: bool = True, session: str = "") -> int:
     """Stop the tool when it breaks a rule of this repository. `here` is False when the session works in another
     folder and the tool acts on this repository."""
@@ -377,6 +406,8 @@ def before_tool(root: Path, cwd: Path, tool: str, tool_input: dict, here: bool =
     if tool in SHELL_TOOLS:
         line = _line(tool_input)
         reason = check_command(line, cwd, root, git_only=not here, own=_own(root))
+        if not reason and here:
+            reason = _lands_inside(root, cwd, line)
         if here and session and ("akasha_run.py" in line or "-m akasha" in line):
             approval.note_session(root, session, line)    # the Akasha command reads its session from here
             flow.touch(root, all_local(root), session, line=line)

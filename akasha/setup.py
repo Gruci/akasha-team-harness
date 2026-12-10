@@ -415,6 +415,31 @@ def _hook_programs(root: Path) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+GH_NEEDED = (2, 73)                # the first gh whose `pr edit` asks GitHub.com for no classic project (pr.OLD_GH)
+
+
+def _gh_version(root: Path) -> list[tuple[bool, str]]:
+    """The line of the doctor for the version of gh, and one for each pull request of a task here whose last update
+    GitHub did not take. No line when gh does not tell its version."""
+    from akasha import pr
+    told = re.search(r"gh version (\d+)\.(\d+)(?:\.(\d+))?", str(repo.gh(root, "--version").stdout or ""))
+    lines = []
+    if told:
+        number = tuple(int(part) for part in told.groups() if part is not None)
+        needed = ".".join(str(part) for part in GH_NEEDED)
+        good, shown = number[:2] >= GH_NEEDED, ".".join(str(part) for part in number)
+        lines.append((good, f"gh {shown}" if good else
+                      f"gh {shown} (Akasha needs {needed} or newer: an older gh cannot change a pull request on "
+                      "GitHub.com, so no pull request shows the state of its task and no task lands. Update gh: "
+                      "https://cli.github.com)"))
+    for task in all_local(root):
+        why = pr.refused(root, task) if task.number else ""
+        if why:
+            lines.append((False, f"GitHub did not take the last update of pull request #{task.number} of task "
+                                 f"{task.id}.{why}"))
+    return lines
+
+
 def doctor(root: Path) -> list[tuple[bool, str]]:
     """What this person needs to work with Akasha in this repository, with the fix of each problem."""
     found: list[tuple[bool, str]] = [_python()]
@@ -426,6 +451,7 @@ def doctor(root: Path) -> list[tuple[bool, str]]:
     slug = repo.origin(root)
     found.append((bool(slug), f"origin on GitHub ({slug or 'not GitHub'})"))
     if has_gh and slug:
+        found += _gh_version(root)
         me = repo.me(root)
         found.append((bool(me), f"GitHub login ({me or 'run: gh auth login'})"))
         push = bool((github.repository(root).get("permissions") or {}).get("push"))

@@ -131,8 +131,16 @@ def gh(root: Path, *args: str, payload: dict | None = None, timeout: float = 60)
         return subprocess.run(["gh", *args], cwd=root, input=json.dumps(payload) if payload is not None else None,
                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                               env=env)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        return subprocess.CompletedProcess(["gh", *args], 127, "", str(error))
+    except subprocess.TimeoutExpired:
+        # Not the words of the error: they hold the whole command, with the body of a pull request as an argument
+        return subprocess.CompletedProcess(["gh", *args], 127, "", f"gh did not answer in {timeout:g} seconds")
+    except OSError as error:
+        return subprocess.CompletedProcess(["gh", *args], 127, "", f"gh did not start: {error}")
+
+
+def said(done: subprocess.CompletedProcess, most: int = 300) -> str:
+    """What a command that failed told, on one line."""
+    return " ".join((done.stderr or done.stdout or "").split())[:most]
 
 
 def gh_json(root: Path, *args: str, timeout: float = 60):

@@ -92,9 +92,9 @@ step from `akasha status <task> --brief`, never from what an agent says about it
 6. Keep the person informed. `akasha status <task> --brief` has four lines `progress:`: the stage, the part
    done, the time left, and where the task works. Give them to the person in their language each time the stage
    changes, after each step of an agent, and when the person asks how far the task is: as they are, four short
-   lines, not every turn. The pull request and the board show the same. When a turn ends at a new stage that you
-   did not tell, Akasha stops the turn once and gives the lines: tell them as they are. When that turn asked the
-   person a question, ask it again as the last line.
+   lines, not every turn. The pull request and the board show the same. When a turn ends while the task waits for
+   the person and you did not tell it, Akasha stops the turn once and gives the lines: tell them as they are. When
+   that turn asked the person a question, ask it again as the last line.
 7. At the end tell the person in simple words what changed and where to see it. Never ask the person to merge, to
    approve, or to mark the pull request ready on GitHub.
 
@@ -122,11 +122,16 @@ Each other step stays as it is.
 
 ## The landing
 
-The worker wrote `summary.md` at the end of the build. When the status says that it is missing, write it in the
-records folder from the part `## Build` of `notes.md`, in the language of the person: why, what changed, and how to
-undo it when a revert is not enough. Run `akasha check <task>`, then `akasha land <task> --wait 540` in the
+The main session writes `summary.md`: Claude Code refuses a subagent that writes a file of this name. When the
+status says that it is missing, write it in the records folder from the part `## Build` of `notes.md`, in the
+language of the person: why, what changed, and how to undo it when a revert is not enough. Run `akasha check <task>`, then `akasha land <task> --wait 540` in the
 background, with a shell timeout of 600000 ms. It waits by itself; run the same command again while it says WAITING
-or DEPLOYING.
+or DEPLOYING. The answer of the reviewer and the summary need no check of their own: the landing saves the records
+that changed after the checks passed.
+
+Start the landing in the main checkout, with no `cd` in its line: it removes the work copy after the merge, and a
+shell keeps the folder that it started in. When your session did a `cd` into the work copy before, run `cd <main
+checkout>` as a command of its own first. Akasha stops a landing that starts in the work copy, and tells this.
 
 | It says | Do |
 |:--|:--|

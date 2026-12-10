@@ -412,7 +412,7 @@ def on_subagent_stop(root: Path, payload: dict, agent: str = "claude", verdicts:
         return
     path, session = Path(place), str(payload.get("session_id") or "")
     name = str(payload.get("agent_id") or path.stem.removeprefix("agent-"))
-    kind = str(payload.get("agent_type") or "")
+    kind = kind_of(payload)
     who = AGENTS.get(kind.split(":")[-1], OTHER)
     line = {"at": round(time.time(), 3), "kind": "agent", "agent": name, "agent_type": kind, "who": who,
             "session": session, "transcript": place,
@@ -423,6 +423,8 @@ def on_subagent_stop(root: Path, payload: dict, agent: str = "claude", verdicts:
     try:
         calls = read(path, commands)
     except OSError:
+        if _engine({**line, "unread": True}) and not before and not verdicts:
+            return                                    # an agent of the engine itself: Akasha has nothing to read
         keys = {key for key, _subject in verdicts or []}
         if len(keys) == 1:
             line["key"] = keys.pop()
@@ -485,7 +487,10 @@ def _cut(name: str, who: str, calls: list[Call], stops: list[dict], commands: li
     found, start = [], float("-inf")
 
     def one(line: dict, part: list[Call], stage: str, stopped: bool = True) -> Round:
-        return Round(name, str(line.get("who") or who), str(line.get("key") or ""), stage, part[0].at,
+        # The file beside the transcript tells who the agent is. A stop line of an earlier Akasha can tell "other"
+        # for a worker that got a name: it counts only when that file tells nothing
+        told = who if who != OTHER else str(line.get("who") or who)
+        return Round(name, told, str(line.get("key") or ""), stage, part[0].at,
                      _by_model(part), max(call.size for call in part), part, stopped)
 
     for line in stops:
@@ -516,12 +521,42 @@ def _turns(name: str, who: str, calls: list[Call]) -> list[Round]:
 
 
 def _kind(path: Path) -> str:
-    """The type of an agent, from the file that Claude Code keeps beside its transcript. "" when it is not there."""
+    """The type of an agent, from the file that Claude Code keeps beside its transcript. "" when it is not there.
+    An agent that got a name (`name` of the Agent tool) has that name as its type, there and in the payload of a
+    hook; the file names the type that really runs in two more fields, and those count first. Without them a
+    worker with a name counted as another agent, the mark of a reviewer with a name counted for nothing, and an
+    agent of another type with the name of the reviewer counted as the reviewer."""
     try:
         found = json.loads(path.with_name(path.stem + ".meta.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ""
-    return str(found.get("agentType") or "") if isinstance(found, dict) else ""
+    if not isinstance(found, dict):
+        return ""
+    return next((str(found[field]) for field in ("customAgentType", "spawnedAgentType", "agentType")
+                 if found.get(field)), "")
+
+
+def kind_of(payload: dict) -> str:
+    """The type of the subagent that the payload of a hook tells of. The file beside its transcript counts first:
+    the payload tells the name of an agent that got one."""
+    place = str(payload.get("agent_transcript_path") or "")
+    return (_kind(Path(place)) if place else "") or str(payload.get("agent_type") or "")
+
+
+def _engine(line: dict) -> bool:
+    """True for the stop line of an agent that the agent engine started by itself, and that Akasha kept as not read.
+    Claude Code runs the hook for such an agent too, for example for the one that writes what happened while the
+    person was away: it tells no type, and it names a transcript that it never writes, with no file beside it. No
+    request of the session started it, so it is no agent of a task that Akasha failed to read: a team saw 2 to 23
+    such agents for each task (2.1.0). A line with a type, with a task, or with a file at that place now, also one
+    that cannot be read, stays not read."""
+    if not line.get("unread") or "agent_type" not in line or line.get("agent_type") or line.get("key"):
+        return False
+    place = str(line.get("transcript") or "")
+    if not place:
+        return False
+    path = Path(place)
+    return not path.exists() and not path.with_name(path.stem + ".meta.json").exists()
 
 
 def _marks(all_lines: list[dict]) -> dict[str, list[tuple[float, str, str]]]:
@@ -864,7 +899,8 @@ def _session(all_lines: list[dict], session: str, task_key: str, here: list[tupl
                 parts[MAIN].add(phase, number if phase == now else 0, MAIN, call.model, call.tokens, call.size)
                 if shared and not named[0]:
                     parts[MAIN].estimated_main += 1
-    agent_lines = [line for line in all_lines if line.get("kind") == "agent" and line.get("session") == session]
+    agent_lines = [line for line in all_lines if line.get("kind") == "agent" and line.get("session") == session
+                   and not _engine(line)]             # also the lines that an earlier Akasha kept
     stops: dict[str, list[dict]] = {}
     for line in agent_lines:
         if not line.get("unread"):

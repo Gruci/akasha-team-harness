@@ -152,7 +152,7 @@ def next_step(task: Task) -> str:
         return (f"The workers build in the parts: {listed}. When each one is done, run `akasha join {task.id}`, then "
                 f"`akasha check {task.id}`.")
     tree = Path(task.workcopy)
-    if work.dirty(tree) or task.checks.get("commit") != work.head(tree):
+    if (work.dirty(tree) or task.checks.get("commit") != work.head(tree)) and not records_only(task):
         return f"Build the change in {task.workcopy}, then run `akasha check {task.id}`." + _steps_line(task)
     lacks = step_notes.missing(task, "build")
     if lacks:
@@ -228,8 +228,10 @@ def progress_of(root: Path, task: Task, cost: bool = False):
     except (config.ConfigError, OSError, RuntimeError):
         pass
     try:
+        # A record that no commit has yet, for example the answer of a review, moves no task back to its build
         passed_now = bool(task.checks.get("commit")) and checks.passed(task.checks.get("status") or {}) and \
-            tree.is_dir() and not work.dirty(tree) and task.checks.get("commit") == work.head(tree)
+            tree.is_dir() and (records_only(task) or (not work.dirty(tree)
+                                                      and task.checks.get("commit") == work.head(tree)))
     except (RuntimeError, OSError):
         passed_now = False
     facts = progress.Facts(
@@ -409,7 +411,9 @@ def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
             raise
         task.number = pr.number(task.pr)
         save(root, task)
-        pr.update(root, task)
+        if not pr.update(root, task):                 # the pull request carries the state of the task: tell it now
+            notes.append(f"GitHub did not take the update of the pull request #{task.number}, so it does not show "
+                         f"the state of the task.{pr.refused(root, task)} The next step writes it again")
         board.forget(root)
     usage.note_event(root, task, "start", stage(task), task_kind=kind_of(task))
     told.start(root, task, lambda: progress_of(root, task))
@@ -819,20 +823,8 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
         return checks.Result({GATE: "FAIL"}, {GATE: missing}), []
     tree = Path(task.workcopy)
     work.add_all(tree)                   # some checks list the files with git ls-files: new files must be in the index
-    if not only and _only_records(task, tree) and not _records_checked_here(team, task, tree):
-        # The checks passed on this code, and only the records changed since (summary.md, the answer of a review):
-        # no check of the team runs again, here or on the server: the push of the landing runs the CI
-        work.commit(tree, f"akasha: records of {task.title} [skip ci]")
-        task.checks = {**task.checks, "commit": work.head(tree), "at": time.strftime("%Y-%m-%d %H:%M")}
-        notes = ["note — only the records of the task changed since the checks passed: Akasha saved them, and ran "
-                 "no check again"]
-        if board.available(root) and task.number and not taken(root, task):
-            try:
-                work.push(tree, task.branch, adopt=not team.computer_checks)
-            except RuntimeError as error:
-                notes.append(f"note — {error}. The landing pushes again")
-            pr.update(root, task)
-        save(root, task)
+    if not only and records_only(task, team):
+        notes = save_records(root, team, task)
         return checks.Result(dict(task.checks.get("status") or {}), {}), notes
     before = set(work.untracked(tree))
     # The changes of the task only: after a merge of the default branch, its newer files are not changes of the task
@@ -898,7 +890,9 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     first = "" if only else _first_area(team, tree, base)
     if first:
         notes.append(first)
-    made = sorted(set(work.untracked(tree)) - before)
+    # A record of the task that appeared while the checks ran is the work of a session, not of a check: a worker
+    # writes summary.md while a long check runs. It stays for the commit
+    made = sorted(path for path in set(work.untracked(tree)) - before if task_outside(path, own_records(task)))
     if made:                                          # for example __pycache__ of the tests: never into a commit
         work.exclude_files(root, made)
         notes.append(f"note — the checks made files that git does not ignore: {', '.join(made[:5])}. Akasha keeps "
@@ -973,6 +967,40 @@ def _records_checked_here(team: Team, task: Task, tree: Path) -> bool:
     moved = checks.changed_files(tree, str(task.checks.get("commit") or ""))
     return any(team.checks[name].only_when and checks.needed(team.checks[name], moved, team.run_all_when)
                for name in team.computer_checks)
+
+
+def records_only(task: Task, team: Team | None = None) -> bool:
+    """True when the checks passed on the code of the task, and only its records changed since (summary.md, the
+    answer of a review), and no check of the computers reads them: no check of the team runs again for them, here
+    or on the server. The checks still count, and the landing saves the records itself (save_records)."""
+    tree = Path(task.workcopy)
+    if not tree.is_dir() or not _only_records(task, tree):
+        return False
+    if team is None:
+        try:
+            team = rules(repo.main_root(tree) or tree)
+        except config.ConfigError:
+            return False
+    return not _records_checked_here(team, task, tree)
+
+
+def save_records(root: Path, team: Team, task: Task, push: bool = True) -> list[str]:
+    """Commit the records of the task that changed since the checks passed (records_only), and keep the commit as
+    the one that the checks passed on. The commit starts no run of the CI: the push of the landing runs it. The
+    landing pushes itself (`push` False). Return the notes for the one who ran the command."""
+    tree = Path(task.workcopy)
+    work.commit(tree, f"akasha: records of {task.title} [skip ci]")
+    task.checks = {**task.checks, "commit": work.head(tree), "at": time.strftime("%Y-%m-%d %H:%M")}
+    notes = ["note — only the records of the task changed since the checks passed: Akasha saved them, and ran "
+             "no check again"]
+    if push and board.available(root) and task.number and not taken(root, task):
+        try:
+            work.push(tree, task.branch, adopt=not team.computer_checks)
+        except RuntimeError as error:
+            notes.append(f"note — {error}. The landing pushes again")
+        pr.update(root, task)
+    save(root, task)
+    return notes
 
 
 def _only_records(task: Task, tree: Path) -> bool:
@@ -1128,13 +1156,13 @@ def drop(root: Path, task: Task, force: bool = False, server: str = "") -> str:
         return ""                              # a new task took the name: its work copy and its branch stay
     tree = Path(task.workcopy)
     if any(repo.inside(Path.cwd(), Path(part["workcopy"])) for part in task.parts):
-        return "the session works in a part of the task: leave that folder, then run `akasha tidy`"
+        return f"the session works in a part of the task: {work.leave(root)}, then run `akasha tidy`"
     problem = _drop_parts(root, task, force and not server)
     if problem:
         return problem
     if task.workcopy and tree.is_dir():
         if repo.inside(Path.cwd(), tree):
-            return f"the session works in {tree}: leave that folder, then run `akasha tidy`"
+            return f"the session works in {tree}: {work.leave(root)}, then run `akasha tidy`"
         only_here = _only_here(root, tree, server, task.number) if server else ""
         if only_here:
             return (f"the work copy {tree} has changes that are not on GitHub. They stay there: start a new task for "
@@ -1142,6 +1170,7 @@ def drop(root: Path, task: Task, force: bool = False, server: str = "") -> str:
     problem = work.remove(root, tree, task.branch, force=force or bool(server)) if task.workcopy else ""
     if not problem:
         forget(root, task.id, task.number)
+        pr.forget(root, task)
         told.forget(root, task.id)
         review.forget(root, task.id)
     board.forget(root)
@@ -1175,6 +1204,9 @@ def resume(root: Path, ref: str, force: bool = False) -> tuple[Task, list[str]]:
     if entry is None:
         raise LookupError(f"no open task {ref} on the board. `akasha board` shows the open tasks")
     me = repo.me(root)
+    if not me:                                        # before a change of who holds the task: each name is another person
+        raise RuntimeError("Akasha could not get the GitHub name of this person, so nothing changed. Run `gh auth "
+                           f"status`, then `akasha resume {ref}` again")
     if entry.assignees and me not in entry.assignees and not force:
         raise ValueError(f"@{entry.holder} holds task {entry.task.id}. Ask them to run `akasha handoff "
                          f"{entry.task.id}`. If they agree or are gone, run `akasha resume {ref} --force`")
@@ -1185,14 +1217,26 @@ def resume(root: Path, ref: str, force: bool = False) -> tuple[Task, list[str]]:
     if old:
         raise ValueError(old)
     others = [name for name in entry.assignees if name != me]
-    repo.gh(root, "pr", "edit", str(entry.number), "--add-assignee", "@me",
-            *(item for name in others for item in ("--remove-assignee", name)))
-    now = _assignees(repo.gh_json(root, "pr", "view", str(entry.number), "--json", "assignees"))
+    took = repo.gh(root, "pr", "edit", str(entry.number), "--add-assignee", "@me",
+                   *(item for name in others for item in ("--remove-assignee", name)))
+    read = repo.gh_json(root, "pr", "view", str(entry.number), "--json", "assignees")
+    now = _assignees(read)
     if any(name != me for name in now) and not force:
         repo.gh(root, "pr", "edit", str(entry.number), "--remove-assignee", "@me")
         raise ValueError(f"@{next(name for name in now if name != me)} took task {entry.task.id} at the same moment")
+    if now != [me]:
+        # Also with --force: a task that GitHub gives to another person, or to nobody, is not the task of this
+        # person for each later command of this computer
+        why = ("GitHub did not tell who holds it now, so Akasha cannot be sure" if not isinstance(read, dict) else
+               f"gh said: {repo.said(took, 200) or 'nothing'}" if took.returncode else
+               f"it names {', '.join(f'@{name}' for name in now) or 'nobody'}")
+        raise RuntimeError(f"@{me} is not the only holder of pull request #{entry.number} after the change ({why}), so "
+                           f"task {entry.task.id} did not come to this computer. Run `akasha resume {ref}` again")
     team, task = rules(root), entry.task
     task.number, task.pr, task.owner = entry.number, entry.url, me
+    # The mark of the handoff is for the computer that handed the task off: there, tidy removes the work copy by it.
+    # It came here in the pull request, and the tidy of the next session start removed the copy of the new holder
+    task.checks.pop("handoff", None)
     task.branch = entry.branch or task.branch
     if task.status == "preview":
         task.shown_at, task.preview_sha = 0.0, ""             # the new holder sees the preview before an approval
@@ -1218,9 +1262,38 @@ def resume(root: Path, ref: str, force: bool = False) -> tuple[Task, list[str]]:
     if not mine:
         notes.append(f"note — Akasha cannot tell which session this is. Before the first edit: `akasha status "
                      f"{task.id} --resume`")
+    notes += [behind] if (behind := _behind(task)) else []
     pr.update(root, task)
     board.forget(root)
     return task, notes
+
+
+def _behind(task: Task) -> str:
+    """A note for the one who resumes a task whose pull request tells less than its records, or "". The records of
+    the branch hold a review of the plan, or of the result, as the work copy has it now, and the state that came
+    from the pull request does not know that review: GitHub did not take an update of the computer that held the
+    task. A task of an agent account came back before its plan this way, with the passed review of its plan and of
+    its result in the branch (2.1.0). The note only tells: a verdict counts when a reviewer gave it on this
+    computer, or when the pull request carries it."""
+    found = []
+    for name, state, sha, now in ((review.REVIEW, task.review, "plan_sha", review.subject_digest),
+                                  (review.RESULT, task.result, "sha", review.result_digest)):
+        try:
+            told = review.parse(record(task, name).read_text(encoding="utf-8", errors="replace"))
+            current = now(task)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        # The round and the verdict too: a second round can give another verdict on the same digest
+        known = (str(state.get(sha) or ""), int(state.get("rounds") or 0), str(state.get("verdict") or ""))
+        if told and told["digest"] == current and (told["digest"], told["round"], told["verdict"]) != known:
+            found.append(f"{name} (round {told['round']}, {told['verdict']})")
+    if not found:
+        return ""
+    return (f"note — the records of the branch hold {' and '.join(found)} of what the work copy has now, and the pull "
+            "request does not know it: GitHub did not take an update of the computer that held the task (`akasha "
+            f"doctor` tells why there). The task continues at the stage that the pull request tells, {stage(task)}. "
+            "Akasha takes no verdict from the records, so the review runs again: its answer in the records tells "
+            "what it examined")
 
 
 def upgrade(root: Path, task_id: str) -> Task:
@@ -1394,28 +1467,63 @@ def handoff(root: Path, task_id: str) -> str:
         task.checks.pop("handoff")
         save(root, task)
         raise RuntimeError(f"GitHub did not take the update of the pull request, so task {task.id} stays on this "
-                           f"computer. Run `akasha handoff {task.id}` again")
+                           f"computer.{pr.refused(root, task)} Run `akasha handoff {task.id}` again")
+    if task.number and board.available(root):
+        freed = repo.gh(root, "pr", "edit", str(task.number), "--remove-assignee", "@me")
+        if freed.returncode:
+            # The pull request still names this person: nobody resumes such a task without --force. The pull
+            # request tells of the handoff already, so the same command again only writes it once more
+            task.owner = owner
+            task.checks.pop("handoff")
+            save(root, task)
+            raise RuntimeError(f"GitHub did not take @me off pull request #{task.number} "
+                               f"({repo.said(freed, 200) or 'gh told no reason'}), so task {task.id} stays on this "
+                               f"computer. Run `akasha handoff {task.id}` again")
     usage.note_event(root, task, "handoff", "")
-    if task.number:
-        repo.gh(root, "pr", "edit", str(task.number), "--remove-assignee", "@me")
     problem = drop(root, task, server=task.checks["handoff"])
     return problem or f"handed off task {task.id}: `akasha resume {task.id}` continues it on any computer"
 
 
 def cancel(root: Path, task_id: str, force: bool = False) -> str:
     """Stop a task for good: close its pull request, delete its branch, and remove the work copy. When another person
-    holds the task now, only remove the copy on this computer."""
+    holds the task now, only remove the copy on this computer.
+
+    Akasha deletes the branch on the server itself. `gh pr close --delete-branch` deletes the local branch first
+    and stops when git refuses that, and git refuses each time: the work copy of the task has the branch checked
+    out. The pull request was closed then, the task left this computer, and the branch stayed on the server."""
     task = load(root, task_id)
     _outside(task)
     tree = Path(task.workcopy)
     if tree.is_dir() and work.unsaved(tree) and not force:
         raise ValueError(f"the work copy {tree} has changes that are not saved. Run with --force to drop them")
-    found = _pull(root, task, "assignees,headRefOid")
+    if not task.number:                               # nothing of the task is on the server, so GitHub is not asked
+        problem = drop(root, task, force=True)
+        if not problem:
+            usage.note_event(root, task, "cancelled", "")
+        return problem or f"cancelled task {task.id}"
+    # Each step on GitHub ends before the task leaves this computer: after that, nothing here names the pull request
+    # or its branch, and no later command can do the step again
+    again = f"so task {task.id} stays. Run `akasha cancel {task.id}` again"
+    found = _pull(root, task, "state,assignees,headRefOid")
+    head = str(found.get("headRefOid") or "")
+    if not head:
+        raise RuntimeError(f"GitHub did not tell who holds pull request #{task.number} and where its branch is, "
+                           f"{again}")
+    if _assignees(found) and not repo.me(root, kept=True):
+        # Without the name, each holder looks like this person: the cancel then closed the task of another person
+        raise RuntimeError(f"Akasha could not get the GitHub name of this person (run `gh auth status`), and pull "
+                           f"request #{task.number} has a holder, {again}")
     holder = _holder(root, found)
     if not holder:
-        if task.number:
-            repo.gh(root, "pr", "close", str(task.number), "--delete-branch", "--comment",
-                    "Akasha: the task is cancelled.")
+        if str(found.get("state") or "OPEN") == "OPEN":     # gh refuses to close a pull request that merged
+            closed = repo.gh(root, "pr", "close", str(task.number), "--comment", "Akasha: the task is cancelled.")
+            if closed.returncode:
+                raise RuntimeError(f"GitHub did not close pull request #{task.number} "
+                                   f"({repo.said(closed, 200) or 'gh gave no reason'}), {again}")
+        kept = work.delete_remote(root, task.branch, head)
+        if kept:
+            raise RuntimeError(f"pull request #{task.number} is closed, but "
+                               f"{kept.replace('the merged task', 'the cancelled task').split(', so ')[0]}, {again}")
         problem = drop(root, task, force=True)
     else:
         problem = drop(root, task, force=True) if force else \
@@ -1499,15 +1607,23 @@ def tidy_server(root: Path, timeout: float = 20) -> list[str]:
             # of gh does not, and a closed pull request never. GitHub keeps the commits of a closed pull request
             # with the pull request, and can restore its branch
             kept = work.delete_remote(root, task.branch, head)
+            # An earlier tidy, or the landing, recorded the end. Not by the head: a first answer of GitHub without
+            # the head, and a later one with it, tell of the same end
+            again = task.status == state.lower()
             # The record of the end: when the work copy stays now, the next tidy ends the task without GitHub
             task.status, task.checks["head"] = state.lower(), head
             if not kept:
                 task.checks["branch"] = BRANCH_GONE
             save(root, task)
-            usage.note_event(root, task, state.lower(), "")
+            if not again:
+                usage.note_event(root, task, state.lower(), "")
+            if kept:
+                # The task stays with its work copy: it is what makes the next tidy delete the branch again. Without
+                # it nothing on this computer names the branch, and it stayed on the server for good
+                lines.append(kept)
+                continue
             problem = drop(root, task, server=head)
             lines.append(problem or f"task {task.id} {state.lower()}: its work copy is removed")
-            lines += [kept] if kept else []
         elif state == "OPEN" and (holder := _holder(root, found)):
             problem = drop(root, task, server=head)
             if not problem:                           # the session works on it no more
