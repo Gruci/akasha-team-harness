@@ -23,15 +23,17 @@ the start of the line.
 
 The check looks only at what the change makes new: a line that the change adds, and a file that the change brings into
 the state of a rule of the whole file. So a team turns a rule on in a repository that has old code, without a list of
-the old problems. A line that is only a comment passes. The hook after an edit asks the rules of the edited file
-(`early`), and `akasha check` asks them of the whole change."""
+the old problems. A line that is only a comment in the language of the file passes (comments.py): the code after
+a comment on the same line does not, and in a file of a language that Akasha does not know, no line is a comment.
+The hook after an edit asks the rules of the edited file (`early`), and `akasha check` asks them of the whole
+change. A file larger than 1 MB is data: no rule reads it, and the check says so in a note."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-from akasha import core, diff
+from akasha import comments, core, diff
 from akasha.checks import matches
 from akasha.config import Rule, Team
 from akasha.task import outside
@@ -39,7 +41,6 @@ from akasha.task import outside
 CHECK = "rules"
 SHOWN = 8
 LINE_SHOWN = 80
-COMMENT = ("#", "//", "/*", "*", "--", "<!--")       # the start of a line that is only a comment
 
 
 def held(team: Team, path: str) -> list[Rule]:
@@ -56,6 +57,7 @@ def _state(rule: Rule, text: str) -> bool:
 def _of_file(rules: list[Rule], path: str, text: str, old: str | None, added: list[tuple[int, str]]) -> list[str]:
     """What the rules say of one file: its text now, its text before the change, and its new lines."""
     found = []
+    only: dict[int, str] | None = None          # the lines that are only a comment: read at the first line that hits
     for rule in rules:
         if not _state(rule, text):
             continue
@@ -64,17 +66,18 @@ def _of_file(rules: list[Rule], path: str, text: str, old: str | None, added: li
                 found.append(f"{rule.name} — {path} {rule.say}")
             continue
         for at, line in added:
-            start = line.strip()
-            hit = None if start.startswith(COMMENT) or (rule.ok and rule.ok in line) else re.search(rule.pattern, line)
-            if hit:
-                said = rule.say.replace("{match}", hit.group(0)).replace("{line}", start[:LINE_SHOWN])
+            hit = None if rule.ok and rule.ok in line else re.search(rule.pattern, line)
+            if hit and only is None:
+                only = comments.only(path, text)
+            if hit and not comments.passes(only, at, line):
+                said = rule.say.replace("{match}", hit.group(0)).replace("{line}", line.strip()[:LINE_SHOWN])
                 found.append(f"{rule.name} — {path}:{at} {said}")
     return found
 
 
 def _read(tree: Path, path: str) -> str | None:
     try:
-        if (tree / path).stat().st_size > core.BIGGEST:
+        if core.too_large(tree, path):
             return None
         return (tree / path).read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -110,4 +113,5 @@ def examine(team: Team, tree: Path, base: str, changed: list[str], own: tuple[st
         if text is not None:
             found += _of_file(rules, path, text, _old(rules, tree, base, path), lines.get(path, []))
     more = f"\n… and {len(found) - SHOWN} more" if len(found) > SHOWN else ""
-    return ("FAIL" if found else "PASS"), "\n".join(found[:SHOWN]) + more, []
+    notes = core.unread(tree, list(asked), "the rules of the team")
+    return ("FAIL" if found else "PASS"), "\n".join(found[:SHOWN]) + more, notes

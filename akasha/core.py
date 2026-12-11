@@ -7,10 +7,12 @@ a package there: Akasha follows it to a file of that package). In other language
 
 from __future__ import annotations
 
+import io
 import json
 import posixpath
 import re
 import subprocess
+import tokenize
 from collections import defaultdict
 from pathlib import Path
 
@@ -32,6 +34,43 @@ JS_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"]([^'"\n]+)[
 TEST = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|_test\.(py|go)$|\.(test|spec)\.[cm]?[jt]sx?$")
 COMMENT = re.compile(r"#[^\n]*")
 BIGGEST = 1_000_000            # bytes: a larger file is data, not code
+
+
+def text_of(source: bytes) -> tuple[str | None, str]:
+    """The text of the bytes of a Python file, or why it has none. Akasha reads the bytes as Python reads a file:
+    with the encoding that the file names, else UTF-8, and a byte that is not of that encoding is an error. A text
+    with a mark in the place of each wrong byte is another file: it can parse where the file does not, and the
+    other way round."""
+    encoding, unknown = "utf-8", ""
+    try:
+        try:
+            encoding, _first = tokenize.detect_encoding(io.BytesIO(source).readline)
+        except SyntaxError as error:                  # a first line that is not UTF-8, or a name of no encoding
+            unknown = error.msg
+        text = source.decode(encoding)
+    except UnicodeDecodeError as error:
+        named = "UTF-8, and the file names no other encoding" if encoding.startswith("utf-8") else \
+            f"of the encoding {encoding} that the file names"
+        line = source.count(b"\n", 0, error.start) + 1
+        return None, f"line {line}: the byte 0x{source[error.start]:02x} is not {named}"
+    except (LookupError, ValueError) as error:        # `# coding: rot_13`: a name that Python knows, of no text
+        return None, f"line 1: the file names an encoding that gives no text: {str(error).split(';')[0]}"
+    return (None, f"line 1: {unknown}") if unknown else (text, "")
+
+
+def too_large(tree: Path, path: str) -> bool:
+    """True when the file is larger than BIGGEST. A rule that reads the text of a file does not read such a file,
+    and its check says so in a note: a file that no rule examined does not pass without a word."""
+    try:
+        return (tree / path).stat().st_size > BIGGEST
+    except OSError:
+        return False
+
+
+def unread(tree: Path, paths: list[str], rules: str) -> list[str]:
+    """The notes of a check for the files that it did not read: `rules` names what did not examine them."""
+    return [f"note — {path}: Akasha did not read it (the file is larger than 1 MB), so {rules} did not examine it"
+            for path in paths if too_large(tree, path)]
 REVIEWS = ("query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest("
            "number:$number){reviews(last:100){nodes{state author{login} commit{oid}}}}}}")
 

@@ -255,6 +255,8 @@ def main(argv: list[str] | None = None) -> int:
         result = checks.ci(team, Path.cwd(), args.base, os.environ.get("AKASHA_PR_AUTHOR", ""),
                            os.environ.get("AKASHA_PR_HEAD", ""))
         _print_checks(result)
+        if result.notes:
+            print("\n".join(result.notes))
         return 0 if checks.passed(result.status) else 1
     root = _root()
     if args.command == "setup":

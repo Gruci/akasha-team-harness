@@ -5,18 +5,35 @@ quick task of only text for people needs no review, as on the local side: quick.
 person or without an approved result, a task without a screen of a person who is not an administrator, without an
 approved plan, or with a change of a screen file, and a change by a teammate or an agent account of a file that only
 an administrator changes, or of existing lines of core code without an approval of an administrator. It changes no
-code: a revert would start a deployment that nobody asked for, and the administrators decide."""
+code: a revert would start a deployment that nobody asked for, and the administrators decide.
+
+It also asks the rules of the code again, of each new commit (RULES): the check of a pull request asked them of the
+head of the pull request, and a commit can come to the default branch without that answer, or with an answer about
+other files: a push without a pull request, a merge before the checks passed, a merge of a pull request that was
+behind the default branch. Each later check looks only at what its own change makes new, so nothing names such a
+problem again. The watch names it once, to the administrators. It asks less than the check of a pull request in two
+places. It reads no file in the folders of the records of the tasks: it does not know which records a commit owns.
+And the limit of the lines of one task is off: a push is no task.
+
+When GitHub makes no issue, the run of the watch fails, and its log holds the report: a report that nobody got is
+no report."""
 
 from __future__ import annotations
 
 import json
+import shutil
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
-from akasha import checks, config, evidence, github, repo, quick, screen, version
+from akasha import checks, config, evidence, github, product, repo, quick, screen, version
 from akasha.config import HELP_LABEL, Team
 from akasha.task import folders_of, parse_block
 
 EMPTY = "0" * 40
+RULES = ("rules", "code", "ops", "size")     # the checks of the product that need only the files of one change
 
 
 def _api(root: Path, path: str):
@@ -108,11 +125,57 @@ def _evidence(root: Path, team: Team, sha: str, changed: list[str], task, author
     return evidence.merged(team, root, sha, changed, task, author)
 
 
+@contextmanager
+def _files(root: Path, sha: str) -> Iterator[Path]:
+    """A folder with the files of a commit: the checkout itself for its head, else a work tree that lives for one
+    examination. The rules read the files of a change, so a push of more commits than one needs the files of each."""
+    if repo.git(root, "rev-parse", "HEAD").stdout.strip() == sha:
+        yield root
+        return
+    folder = Path(tempfile.mkdtemp(prefix="akasha-watch-"))
+    try:
+        made = repo.git(root, "worktree", "add", "--detach", "--force", str(folder / "files"), sha)
+        if made.returncode:
+            raise RuntimeError(f"git made no work tree of {sha[:12]}: {made.stderr.strip()[:200]}")
+        yield folder / "files"
+    finally:
+        repo.git(root, "worktree", "remove", "--force", str(folder / "files"))
+        shutil.rmtree(folder, ignore_errors=True)
+        repo.git(root, "worktree", "prune")
+
+
+def _breaks(root: Path, sha: str) -> list[str]:
+    """The rules of the code that a commit on the default branch breaks: what the checks RULES say of the change from
+    its first parent, with the team rules of that parent, as the server check of a pull request takes them from the
+    base branch. A commit before the setup of Akasha has no rules. The limit of a task is off: a push is no task.
+    When the watch cannot ask, it says so: a commit that nobody examined is not in order. That holds for each
+    error: a defect in one rule must not hide the other commits of the push."""
+    parent = repo.git(root, "rev-parse", f"{sha}^1").stdout.strip()
+    text = config.shown(root, parent) if parent else None
+    if text is None:
+        return []
+    try:
+        team = replace(config.parse(text), size_task=0)
+        changed = repo.names(root, "diff", "--name-only", "--no-renames", parent, sha)
+        with _files(root, sha) as tree:
+            status, details, _notes = product.run(
+                product.Change(team, tree, parent, changed, None, own=team.record_roots), only=RULES)
+    except Exception as error:     # noqa: BLE001 — the issue names the commit that nobody examined
+        return [f"the watch could not ask the rules of the code of this commit: {type(error).__name__}: {error}"]
+    return [line for name in RULES if status.get(name) == "FAIL" for line in details[name].split("\n") if line]
+
+
 def _issue(root: Path, slug: str, team: Team, title: str, text: str) -> None:
+    """Open the issue for the administrators. When GitHub makes none, the error holds the report, so that the log of
+    the run has it and the run fails."""
     people = " ".join(f"@{name}" for name in team.admins)
     repo.gh(root, "label", "create", HELP_LABEL, "--repo", slug, "--color", "d93f0b", "--force")
-    repo.gh(root, "issue", "create", "--repo", slug, "--label", HELP_LABEL, "--title", f"[akasha] {title}",
-            "--body", f"{people}\n\n{text}".strip())
+    made = repo.gh(root, "issue", "create", "--repo", slug, "--label", HELP_LABEL, "--title", f"[akasha] {title}",
+                   "--body", f"{people}\n\n{text}".strip())
+    if made.returncode:
+        why = (made.stderr or made.stdout or "").strip()[-300:]
+        raise RuntimeError(f"GitHub made no issue for the report of the watch ({why}). The report:\n\n"
+                           f"[akasha] {title}\n\n{text}")
 
 
 def version_problem(root: Path) -> str:
@@ -136,9 +199,20 @@ def watch(root: Path, slug: str, branch: str, before: str, after: str, forced: b
         return "a new branch"
     commits = repo.git(root, "rev-list", "--first-parent", "--reverse", f"{before}..{after}").stdout.split()
     wrong = [(sha, reason) for sha in commits if (reason := _reason(root, slug, team, sha))]
-    if not wrong:
+    broken = [(sha, lines) for sha in commits if (lines := _breaks(root, sha))]
+    if not wrong and not broken:
         return f"all {len(commits)} change(s) are in order"
-    listing = "\n".join(f"- {sha[:12]}: {reason}" for sha, reason in wrong)
-    _issue(root, slug, team, "A change went around the rules of the team",
-           f"{pusher} pushed to {branch}. Examine each change and undo it if necessary:\n\n{listing}")
-    return f"reported {len(wrong)} change(s): " + json.dumps([sha[:12] for sha, _reason in wrong])
+    parts = []
+    if wrong:
+        listing = "\n".join(f"- {sha[:12]}: {reason}" for sha, reason in wrong)
+        parts.append(f"Examine each change and undo it if necessary:\n\n{listing}")
+    if broken:
+        listing = "\n".join(f"- {sha[:12]}:\n" + "\n".join(f"  - {line}" for line in lines) for sha, lines in broken)
+        parts.append("These changes break rules of the code that the check of a pull request asks. Each later check "
+                     "looks only at what its own change makes new, so nothing names these again: repair them in a "
+                     f"task.\n\n{listing}")
+    title = "A change went around the rules of the team" if wrong else \
+        f"A change on {branch} breaks the rules of the code"
+    _issue(root, slug, team, title, f"{pusher} pushed to {branch}. " + "\n\n".join(parts))
+    reported = [sha for sha in commits if sha in dict(wrong) or sha in dict(broken)]
+    return f"reported {len(reported)} change(s): " + json.dumps([sha[:12] for sha in reported])

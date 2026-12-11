@@ -49,6 +49,11 @@ def git(cwd: Path, *args: str, timeout: float | None = None, env: dict | None = 
     return subprocess.CompletedProcess(["git", *args], process.returncode, output, errors)
 
 
+def git_bytes(cwd: Path, *args: str) -> subprocess.CompletedProcess:
+    """Run git, and give what it writes as bytes: the content of a file, in the encoding of the file."""
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, stdin=subprocess.DEVNULL, env=_QUIET)
+
+
 def batches(paths: Iterable[str], room: int = 20000) -> Iterable[list[str]]:
     """The paths in parts, each short enough for one command line. Windows takes at most 32,767 characters in a
     command line, and a change of more than a thousand files does not fit."""

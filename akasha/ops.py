@@ -18,8 +18,9 @@ tests still fails in production. Each rule has a name, and an administrator can 
 
 It reads Python with `ast`, and JavaScript and TypeScript with patterns. The linter of the team sees more of each
 language: `akasha setup` names the lint rules of this kind for the languages that it knows. The check looks only at
-the lines that the change adds, and it is no proof: it finds what a machine can find. The hook after an edit asks the
-same rules of the edited file (`early`), so that the AI repairs it at once."""
+the lines that the change adds, and it is no proof: it finds what a machine can find. A line that is only a comment
+in the language of the file passes the rule `tls` (comments.py): the code after a comment on the same line does not.
+The hook after an edit asks the same rules of the edited file (`early`), so that the AI repairs it at once."""
 
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ import posixpath
 import re
 from pathlib import Path
 
-from akasha import core, diff
+from akasha import comments, core, diff
 from akasha.checks import matches
 from akasha.config import Team
 from akasha.repo import paths
@@ -175,11 +176,20 @@ def _found(team: Team, tree: Path, rules: tuple[str, ...], files: list[str],
                       "production: log what failed, or let the error rise"
                       for at, text in lines[path] if EMPTY_CATCH.search(text)]
         if "tls" in rules and path.endswith(core.PY + core.JS) and not _allowed(team, "tls", path):
+            off = [(at, text) for at, text in lines[path] if TLS_OFF.search(text)]
+            only = comments.only(path, _text(tree, path)) if off else {}
             found += [f"tls — {path}:{at} turns the check of a TLS certificate off. Another system can then read "
                       "and change what this code sends: keep the check on, and add the certificate of the company "
-                      "to the trusted ones" for at, text in lines[path]
-                      if TLS_OFF.search(text) and not text.lstrip().startswith(("#", "//", "*"))]
+                      "to the trusted ones" for at, text in off if not comments.passes(only, at, text)]
     return found
+
+
+def _text(tree: Path, path: str) -> str:
+    """The text of the file, or "" when nobody can read it: each line then counts as code."""
+    try:
+        return (tree / path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
 
 
 def examine(team: Team, tree: Path, base: str, changed: list[str]) -> tuple[str, str, list[str]]:

@@ -28,6 +28,7 @@ FOLDERS = "folders"                      # the check that [work] records and arc
 class Result:
     status: dict[str, str] = field(default_factory=dict)     # check -> PASS, FAIL, SKIP, or NOT_NEEDED
     details: dict[str, str] = field(default_factory=dict)    # check -> the end of its output
+    notes: list[str] = field(default_factory=list)           # the server check: the notes of the product checks
 
 
 def matches(path: str, pattern: str) -> bool:
@@ -267,9 +268,10 @@ def ci(team: Team, root: Path, base: str, author: str = "", head: str = "") -> R
         shown, own = evidence.preview_of(team, root, base, changed, head) if is_task else (None, ())
         status_of, details, notes = product.run(product.Change(team, root, start, changed, maps, admin,
                                                                plan if is_task else None, shown, own))
-        for name, status in status_of.items():
-            result.status[name] = status
-            result.details[name] = "\n".join([details[name], *(notes if status == "FAIL" else [])]).strip()
+        result.status.update(status_of)
+        result.details.update(details)
+        # The notes are advice, and they also say what no rule examined: the server shows them with each answer
+        result.notes += notes
         real, why = product.integration(team, changed, result.status, server=True)
         if real != "NOT_NEEDED":
             result.status[product.INTEGRATION], result.details[product.INTEGRATION] = real, why

@@ -8,7 +8,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from akasha.repo import batches, git
+from akasha.repo import batches, git, git_bytes
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 LONG = 3000                    # lines: git compares a longer file
@@ -39,11 +39,20 @@ def added(tree: Path, base: str, paths: list[str]) -> dict[str, list[tuple[int, 
 
 
 @lru_cache(maxsize=2048)
-def at(tree: Path, commit: str, path: str) -> str | None:
-    """The text of a file at a commit, or None when the commit does not have it. Several checks ask for the same
-    file: git reads it once."""
-    shown = git(tree, "show", f"{commit}:{path}")
+def raw(tree: Path, commit: str, path: str) -> bytes | None:
+    """The bytes of a file at a commit, or None when the commit does not have it. Several checks ask for the same
+    file: git reads it once. The check `code` parses the bytes: a text with a replaced byte can parse where the file
+    does not."""
+    shown = git_bytes(tree, "show", f"{commit}:{path}")
     return shown.stdout if shown.returncode == 0 else None
+
+
+@lru_cache(maxsize=2048)
+def at(tree: Path, commit: str, path: str) -> str | None:
+    """The text of a file at a commit, or None when the commit does not have it. Each end of a line is one `\n`,
+    as Python reads a text."""
+    data = raw(tree, commit, path)
+    return None if data is None else data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
 
 
 def of_file(tree: Path, base: str, path: str) -> list[tuple[int, str]]:

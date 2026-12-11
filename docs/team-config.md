@@ -371,7 +371,7 @@ writes it as one table when the problem came up, and each session after it meets
 |:--|:--|
 | `files` | The file patterns where the rule holds. `*` also matches `/`: `src/*.py` is each Python file under `src` |
 | `except` | File patterns where it does not hold, for example the one file that may do it, or `tests/**` |
-| `pattern` | A regular expression. A new line that matches it fails. A line that is only a comment passes. In TOML, write it between single quotes: a `\` then stays as it is |
+| `pattern` | A regular expression. A new line that matches it fails. A line that is only a comment in the language of the file passes: Akasha reads where a comment starts and ends, so the code after `/* … */` on the same line does not pass, and neither does a line of Python that starts with a star, or one that starts with `#` inside a text of more lines (a prompt, a query). A comment of more lines counts when its mark is the first thing of its line, and a line inside a text of more lines is no comment (a text of YAML under `|`, a text between two `` ` `` of JavaScript). In a document (`.md`) only `<!-- … -->` is a comment, and in a file of a language that Akasha does not know, no line is one. In TOML, write it between single quotes: a `\` then stays as it is |
 | `say` | What to do in place of the wrong line, and where the reason is: the AI that broke the rule reads it. `{match}` is the text that matched, and `{line}` the start of the line |
 | `with`, `without` | Texts. The rule holds only in a file that has each text of `with` and none of `without`. A rule without `pattern` is of the whole file: a file in that state fails, for example a file with `if TYPE_CHECKING:` and without `from __future__ import annotations` |
 | `ok` | A word. A line that holds it passes: the person writes the reason beside it, for example `# raw-ok: the load check reads each row` |
@@ -388,8 +388,8 @@ function that was inside another before pass.
 
 | Key | Value |
 |:--|:--|
-| `on` | Rules of the style of a team, which Akasha asks only when the team names them: `nested` (the change makes a function inside a function: no test and no other caller reaches the inner one), `any` (a new line gives the type `Any`). Not in a test file |
-| `off` | Rules that the team does not use: `parse` (a changed file does not parse any more: each rule that reads the code skips such a file without a word), `undefined` (the change leaves a name in capitals that the file does not define or import: a rename or a delete missed one use, and the line fails when it runs. Not in a test file, and not in a file that makes names while it runs, with `from x import *` or `globals()`), `header` (the first line of a file is a comment with the path of a Python file, such as `# src/orders/export.py`, and the file has another path: it moved, and the comment sends the next reader to the old place. A file without such a line passes), and the rules of `on` |
+| `on` | Rules of the style of a team, which Akasha asks only when the team names them: `nested` (the change makes a function inside a function: no test and no other caller reaches the inner one. An old one stays old when its class or its outer function gets a new name), `any` (a new line gives the type `Any`). Not in a test file |
+| `off` | Rules that the team does not use: `parse` (a changed file does not parse any more: each rule that reads the code skips such a file without a word. Akasha reads the bytes, as Python does: a file that is not UTF-8 and names no other encoding does not parse), `undefined` (the change leaves a name in capitals that the file does not define or import: a rename or a delete missed one use, and the line fails when it runs. Not in a test file, and not in a file that makes names while it runs, with `from x import *`, `globals()`, or `vars()` without an argument), `header` (the first line of a file is a comment that starts with the path of a Python file, such as `# src/orders/export.py` or `# src/orders/export.py — the orders as text`, and the file has another path: it moved, and the comment sends the next reader to the old place. A file without such a line passes), and the rules of `on` |
 | `allow` | `"<rule>: <file pattern>"`: the rule does not hold for these files, for example `"nested: src/cli/**"` |
 
 The Python that runs Akasha reads the file. A file with newer syntax than that Python does not parse there, and the
@@ -402,8 +402,8 @@ of a file of a task, of that file only, and in `akasha check`, of the whole chan
 
 | Key | Value |
 |:--|:--|
-| `function` | Lines of one function. A function that the change makes or makes longer is not over it (Python; the linter of the team holds it for another language). The default is `100`; `0` turns it off |
-| `file` | Lines of one file of code. A file over it does not grow, and a file under it does not go over it. The default is `800` |
+| `function` | Lines of one function. A function that the change makes or makes longer is not over it (Python; the linter of the team holds it for another language). A function at the top of the file or of a class counts, also inside an `if`, a `try`, or a `with` there, and two functions with one name count each. The default is `100`; `0` turns it off |
+| `file` | Lines of one file of code. A file over it does not grow, and a file under it does not go over it. The lines are those that an editor shows: a file of 800 lines passes the limit `800`. The default is `800` |
 | `task` | Lines of code that one task changes, without tests and records. A move of a file counts as no change. The default is `1500`. An administrator gets a note in place of a failure: a rename across the repository is their task |
 
 A limit is a signal, and the goal is code where one part changes for one reason. So the check never asks to cut an

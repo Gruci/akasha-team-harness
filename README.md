@@ -188,7 +188,7 @@ person can tune the harness freely.
 | Public, or private on a paid GitHub plan | **GitHub**: branch protection and the required checks |
 | Private on GitHub Free | **Akasha**: merges only after the checks pass |
 
-- On GitHub Free, a watch workflow also reports each change that went around the rules.
+- On GitHub Free, a watch workflow also reports each change that went around the rules, and each commit that breaks a rule of the code.
 - The setup tries GitHub first, and records which one applies.
 - Before each landing Akasha asks GitHub again, and merges itself where the protection is weak.
 - The merge comes from the account of the person, so the workflows after it start, for example a deployment.
@@ -244,6 +244,23 @@ person can tune the harness freely.
 | **v2.1.1** | Minor bug fixes of 2.1.0 |
 | **v2.1.0** | A test step before the commit |
 | **v2.0.0** | The product stays consistent while many people build it at the same time |
+
+<details>
+<summary>What v2.2.0 repairs in the rules of the code</summary>
+
+- A file of 800 lines did not pass the limit 800: Akasha counted one line too many. A team that set `[size] file` one higher for that sets the real number now
+- A function inside an `if`, a `try`, or a `with` at the top of a file or of a class had no limit
+- Of two functions with one name, a getter and its setter, only the last one had a limit
+- A file with a byte that is not UTF-8 parsed for Akasha, and no Python imports it
+- The rule `undefined` asked nothing of a file that calls `vars(x)`
+- The rule `header` read only a first line that ends with the path, and took an address for a path
+- A second class got the function inside a function of an old one, and the rule `nested` said nothing
+- The rule `tls` and the rules of the team took a line for a comment by its start. So a line of Python that starts with a star (`*args, verify=False,`), a line that starts with `#` inside a text of more lines of Python (a prompt), the code after `/* … */` on the same line, and the heading of a document passed. Akasha reads where a comment starts and ends in the language of the file
+- A file larger than 1 MB passed the rules of the code and of the team without a word. A note names it now, also in the server check
+- The limit of a function did not hold in a Python file that names another encoding than UTF-8
+- A commit that came to the default branch without the answer of the check of its pull request kept what it broke, and no later check named it. The watch asks the rules of the code of each commit, and reports what it breaks
+- The watch said "reported" also when GitHub made no issue. The run fails now, and its log holds the report
+</details>
 
 <details>
 <summary>What v2.1.1 repairs</summary>
