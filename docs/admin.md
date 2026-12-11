@@ -154,7 +154,7 @@ rules, or update Akasha"). The committed `.claude/settings.json` turns the plugi
 team (its `ready` command, else its program).
 
 Codex needs Akasha as a package in the Python of its hooks: on Windows
-`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.1.1"`, elsewhere `python3 -m pip install …`.
+`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.2.0"`, elsewhere `python3 -m pip install …`.
 Codex runs Akasha as `py -3 -X utf8 -m akasha` on Windows and `python3 -m akasha` elsewhere. This install is the
 only one by hand: from Akasha 2.0.7 on, a session start of Codex installs the version of the team by itself (see
 "Change the rules, or update Akasha").
@@ -208,7 +208,7 @@ No computer takes a version that the team did not fix. `akasha setup` writes the
 | File | What it names | Who reads it |
 |:--|:--|:--|
 | `.github/akasha/.claude-plugin/marketplace.json` | The release tag of the version, as the source of the plugin | Claude Code, on each computer |
-| `AGENTS.md` | The pip line with the tag (`@v2.1.1`) | Codex |
+| `AGENTS.md` | The pip line with the tag (`@v2.2.0`) | Codex |
 
 The workflows name no version: their install step reads `[team] version` of the checkout when it runs. The shared
 settings and `CLAUDE.md` name none either.

@@ -14,10 +14,12 @@ tests still fails in production. Each rule has a name, and an administrator can 
 | env | reads a setting that no file of `env` names | The server does not have the setting after the deployment |
 | timeout | calls another system without a time limit (Python: requests, httpx, urlopen) | One slow system then holds each worker of this one |
 | silent | catches an error and does nothing with it | Nobody sees the failure in production |
+| tls | turns the check of a TLS certificate off (`verify=False`, `CERT_NONE`, `rejectUnauthorized: false`) | Another system can then read and change what the code sends |
 
 It reads Python with `ast`, and JavaScript and TypeScript with patterns. The linter of the team sees more of each
 language: `akasha setup` names the lint rules of this kind for the languages that it knows. The check looks only at
-the lines that the change adds, and it is no proof: it finds what a machine can find."""
+the lines that the change adds, and it is no proof: it finds what a machine can find. The hook after an edit asks the
+same rules of the edited file (`early`), so that the AI repairs it at once."""
 
 from __future__ import annotations
 
@@ -30,9 +32,10 @@ from akasha import core, diff
 from akasha.checks import matches
 from akasha.config import Team
 from akasha.repo import paths
+from akasha.task import outside
 
 CHECK = "ops"
-RULES = ("migration", "env", "timeout", "silent")
+RULES = ("migration", "env", "timeout", "silent", "tls")
 MIGRATIONS = ("**/migrations/**", "**/migrate/**")
 ENV_FILES = (".env.example", ".env.sample", ".env.template", ".env.dist")
 SHOWN = 8
@@ -53,6 +56,9 @@ GIVEN = {"NODE_ENV", "PATH", "HOME", "CI", "MODE", "DEV", "PROD", "BASE_URL", "S
 METHODS = ("get", "post", "put", "patch", "delete", "head", "options", "request", "stream")
 CLIENTS = ("requests", "httpx")
 EMPTY_CATCH = re.compile(r"\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}")
+TLS_OFF = re.compile(r"""\bverify\s*=\s*False\b|["']verify["']\s*:\s*False\b|\bCERT_NONE\b|"""
+                     r"""\bcheck_hostname\s*=\s*False\b|_create_unverified_context|\bdisable_warnings\s*\(|"""
+                     r"""\brejectUnauthorized\s*:\s*false\b|\bNODE_TLS_REJECT_UNAUTHORIZED\b""")
 
 
 def _allowed(team: Team, rule: str, path: str) -> bool:
@@ -147,16 +153,9 @@ def _python(team: Team, path: str, text: str, added: set[int], rules: tuple[str,
     return found
 
 
-def examine(team: Team, tree: Path, base: str, changed: list[str]) -> tuple[str, str, list[str]]:
-    """The check: (PASS or FAIL, what to do, the notes)."""
-    rules = _on(team)
-    if not rules:
-        return "NOT_NEEDED", "the team turned each rule of [ops] off", []
-    skip = team.record_roots + (team.work_dir,)
-    files = paths(tree, skip, others=True)
-    listed = set(files)
-    lines = diff.added(tree, base, [path for path in changed if path in listed])
-    new = {path for path in changed if path in listed and not _there(tree, base, path)}
+def _found(team: Team, tree: Path, rules: tuple[str, ...], files: list[str],
+           lines: dict[str, list[tuple[int, str]]], new: set[str]) -> list[str]:
+    """What the rules say of the new lines of each file."""
     found: list[str] = []
     if "migration" in rules:
         found += _migrations(team, files, lines, new)
@@ -175,8 +174,48 @@ def examine(team: Team, tree: Path, base: str, changed: list[str]) -> tuple[str,
             found += [f"silent — {path}:{at} catches an error and does nothing with it. Nobody sees the failure in "
                       "production: log what failed, or let the error rise"
                       for at, text in lines[path] if EMPTY_CATCH.search(text)]
+        if "tls" in rules and path.endswith(core.PY + core.JS) and not _allowed(team, "tls", path):
+            found += [f"tls — {path}:{at} turns the check of a TLS certificate off. Another system can then read "
+                      "and change what this code sends: keep the check on, and add the certificate of the company "
+                      "to the trusted ones" for at, text in lines[path]
+                      if TLS_OFF.search(text) and not text.lstrip().startswith(("#", "//", "*"))]
+    return found
+
+
+def examine(team: Team, tree: Path, base: str, changed: list[str]) -> tuple[str, str, list[str]]:
+    """The check: (PASS or FAIL, what to do, the notes)."""
+    rules = _on(team)
+    if not rules:
+        return "NOT_NEEDED", "the team turned each rule of [ops] off", []
+    skip = team.record_roots + (team.work_dir,)
+    files = paths(tree, skip, others=True)
+    listed = set(files)
+    lines = diff.added(tree, base, [path for path in changed if path in listed])
+    new = {path for path in changed if path in listed and not _there(tree, base, path)}
+    found = _found(team, tree, rules, files, lines, new)
     more = f"\n… and {len(found) - SHOWN} more" if len(found) > SHOWN else ""
     return ("FAIL" if found else "PASS"), "\n".join(found[:SHOWN]) + more, []
+
+
+def reads(team: Team, path: str) -> bool:
+    """True when a rule can speak of this file by its place: code, or a migration."""
+    return path.endswith(core.PY + core.JS) or any(matches(path, item) for item in team.ops_migrations or MIGRATIONS)
+
+
+def early(team: Team, tree: Path, base: str, path: str) -> list[str]:
+    """What the rules say of one edited file, right after the edit: the same rules, on the lines that the file has
+    and the base commit does not. The hook runs after each edit: it lists the files of the work copy only for a
+    rule that needs them, the number of a migration and the file of the settings."""
+    rules = _on(team)
+    if not rules or not reads(team, path) or not outside(path, team.record_roots + (team.work_dir,)):
+        return []
+    lines = diff.of_file(tree, base, path)
+    if not lines:
+        return []
+    listed = any(matches(path, item) for item in team.ops_migrations or MIGRATIONS) or \
+        any(read.search(text) for _at, text in lines for read in ENV_READS)
+    files = paths(tree, team.record_roots + (team.work_dir,), others=True) if listed else [path]
+    return _found(team, tree, rules, files, {path: lines}, set() if diff.at(tree, base, path) is not None else {path})
 
 
 def _there(tree: Path, commit: str, path: str) -> bool:

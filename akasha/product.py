@@ -9,8 +9,14 @@ what the change makes new, so a team can turn a rule on in a repository that has
 | proof | Has each rule and each value that the person approved a test? | proof.py |
 | scope | Does the change stay inside the steps of its plan? | steps.py |
 | map | Is the new code in its area, and does the map of the product still hold? | sheets.py |
+| rules | Does the change keep the rules of the team itself (`[rules]`)? | lines.py |
+| code | Does each changed Python file parse, and name only what it has? | code.py |
 | ops | Can the change go live, and stay visible there? | ops.py |
-| size | Is each function, each file, and the task small enough? | size.py |"""
+| size | Is each function, each file, and the task small enough? | size.py |
+
+One file can answer some of the rules (`early`): the hook after an edit asks them of the edited file of a task, so
+that the AI repairs it at once, and not after the checks of the team ran. The checks ask them again of the whole
+change."""
 
 from __future__ import annotations
 
@@ -18,8 +24,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from akasha import ops, proof, sheets, size, steps
+from akasha import code, lines, ops, proof, sheets, size, steps
 from akasha.config import Team
+from akasha.task import outside
 
 Answer = tuple[str, str, list[str]]
 INTEGRATION = "integration"        # the check that a change of data ran against a real store
@@ -48,6 +55,8 @@ def checks(change: Change) -> dict[str, Callable[[], Answer]]:
         steps.CHECK: lambda: steps.examine(change.plan, rules, change.tree, change.changed, change.own),
         sheets.CHECK: lambda: sheets.examine(change.team, change.tree, change.base, change.changed, change.maps,
                                              change.admin),
+        lines.CHECK: lambda: lines.examine(change.team, change.tree, change.base, change.changed, change.own),
+        code.CHECK: lambda: code.examine(change.team, change.tree, change.base, change.changed, change.own),
         ops.CHECK: lambda: ops.examine(change.team, change.tree, change.base, change.changed),
         size.CHECK: lambda: size.examine(change.team, change.tree, change.base, change.changed, change.own,
                                          change.admin),
@@ -69,6 +78,25 @@ def run(change: Change, only: tuple[str, ...] = ()) -> tuple[dict[str, str], dic
         if said != "NOT_NEEDED" or only:
             status[name], details[name] = said, why
     return status, details, notes
+
+
+def answers(team: Team, path: str, own: tuple[str, ...] = ()) -> bool:
+    """True when a rule that one file can answer reads this file, by its place. The hook after an edit starts git
+    only then: an edit of a document or a setting costs nothing."""
+    return outside(path, own) and (path.endswith(sheets.CODE) or ops.reads(team, path) or bool(lines.held(team, path)))
+
+
+def early(team: Team, tree: Path, base: str, path: str, own: tuple[str, ...] = ()) -> list[str]:
+    """What one edited file of a task breaks, right after the edit: each line names its rule first, as the checks
+    do. A rule that cannot examine the file here says nothing: the check of the whole change tells it."""
+    found: list[str] = []
+    for examine in (lambda: lines.early(team, tree, base, path, own), lambda: code.early(team, tree, base, path, own),
+                    lambda: ops.early(team, tree, base, path), lambda: size.early(team, tree, base, path, own)):
+        try:
+            found += examine()
+        except (RuntimeError, OSError):
+            pass
+    return found
 
 
 def integration(team: Team, changed: list[str], status: dict[str, str], server: bool = False) -> tuple[str, str]:

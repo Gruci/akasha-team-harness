@@ -11,7 +11,7 @@ the merged rules, also when its checkout is old.
 [team]
 admins = ["lead", "dba"]           # GitHub names: they keep the rules, and approve a change of the structure
 agents = ["ops-bot"]               # GitHub names of agent accounts: a person approves their result before the merge
-version = "2.1.1"                  # the Akasha of the team: the CI, the watch, and each computer run it
+version = "2.2.0"                  # the Akasha of the team: the CI, the watch, and each computer run it
 
 [risk]
 paths = ["db/**", "**/migrations/**", "deploy/**"]     # only an administrator changes them
@@ -50,6 +50,14 @@ kind = "integration"               # it runs against a real database: a change o
 [ops]
 migrations = ["db/migrations/**"]  # a new line there that removes a table or a column fails
 env = [".env.example"]             # a new setting that this file does not name fails
+
+[rules.raw-table]                  # a rule of the team itself: one table, no code
+files = ["src/*.py"]
+pattern = '\bfrom\s+orders_raw\b'  # a new line that matches it fails
+say = "Read the view orders: orders_raw has rows that are not ready to show"
+
+[code]
+on = ["nested", "any"]             # rules of style that the team asks: no function inside a function, no type Any
 
 [size]
 function = 100                     # lines of one function that a change makes or makes longer
@@ -97,7 +105,7 @@ approves the preview of their own request; the person who asked an agent account
 | `admins` | The GitHub names of the administrators. Only they change `akasha.toml`, `.github/`, CODEOWNERS, and the paths of `[risk]`. They change the GitHub settings, and get the questions of `akasha help` and the reports of the watch. The AI talks with them as with developers, and they can make a task without a screen (`[preview] screens`) |
 | `own_procedure` | The GitHub names of the people who keep the own procedure of the repository outside Akasha, for example the administrator who built it. Akasha does not stop their work outside its tasks (their own work copies, edits in the main checkout, their merges), and the watch accepts their pull requests when the checks passed. The other rules (a force push, a push to the default branch, `.env`) stay |
 | `agents` | The GitHub names of agent accounts: a program (the relay) runs their sessions and gives them the requests of people. Each task of such an account is an agent task, without a preview: the person approves the result before the merge. An agent account has the rules of a teammate, so it cannot also be in `admins` or `own_procedure`. An older Akasha does not know this key: it treats an agent account as a teammate, which needs a preview |
-| `version` | The version of Akasha that the team uses, for example `"2.1.1"`. An administrator chooses it: `akasha setup` writes the running version only when the setting is empty, and never changes it after that. The CI and the watch run that version itself, and each computer too: after a raise, `/plugin update akasha@akasha` moves a computer, and no computer takes a new Akasha by itself. A computer of another patch of the same minor version (2.1.x) is told and does not stop: a patch changes no rule. An Akasha of another minor version starts, continues, and lands no task. See "Change the rules, or update Akasha" in [set up a team](admin.md) |
+| `version` | The version of Akasha that the team uses, for example `"2.2.0"`. An administrator chooses it: `akasha setup` writes the running version only when the setting is empty, and never changes it after that. The CI and the watch run that version itself, and each computer too: after a raise, `/plugin update akasha@akasha` moves a computer, and no computer takes a new Akasha by itself. A computer of another patch of the same minor version (2.1.x) is told and does not stop: a patch changes no rule. An Akasha of another minor version starts, continues, and lands no task. See "Change the rules, or update Akasha" in [set up a team](admin.md) |
 
 ## `[risk]`
 
@@ -350,8 +358,45 @@ product are of the team, and `[deploy] verify` examines the product after each d
 |:--|:--|
 | `migrations` | The files that change the database. The default is each file in a folder `migrations` or `migrate`. A new line there that removes or renames a table or a column fails (`migration`): the code that runs now still reads the old shape while the deployment goes on. Two migrations with one number fail too |
 | `env` | The files that name each setting of the server. The default is `.env.example`, `.env.sample`, `.env.template`, or `.env.dist` in any folder. A new line that reads a setting that no such file names fails (`env`). A repository without such a file has no rule |
-| `off` | Rules that the team does not use: `migration`, `env`, `timeout` (a call of another system without a time limit: `requests`, `httpx`, and `urlopen` of Python), `silent` (an error that the code catches and does nothing with: Python, JavaScript, and TypeScript) |
+| `off` | Rules that the team does not use: `migration`, `env`, `timeout` (a call of another system without a time limit: `requests`, `httpx`, and `urlopen` of Python), `silent` (an error that the code catches and does nothing with: Python, JavaScript, and TypeScript), `tls` (a new line that turns the check of a TLS certificate off, for example `verify=False`, `CERT_NONE`, or `rejectUnauthorized: false`: Python, JavaScript, and TypeScript, not in a test) |
 | `allow` | `"<rule>: <file pattern>"`: the rule does not hold for these files, for example the last task that removes an old column: `"migration: db/migrations/0042_drop_old.sql"` |
+
+## `[rules.<name>]`
+
+A rule of the team itself, which one line or one file can break: the team reads a table only through a view, sets a
+pause in one place, or calls a client only through its wrapper. Akasha cannot know such a rule. An administrator
+writes it as one table when the problem came up, and each session after it meets the rule at the edit.
+
+| Key | Value |
+|:--|:--|
+| `files` | The file patterns where the rule holds. `*` also matches `/`: `src/*.py` is each Python file under `src` |
+| `except` | File patterns where it does not hold, for example the one file that may do it, or `tests/**` |
+| `pattern` | A regular expression. A new line that matches it fails. A line that is only a comment passes. In TOML, write it between single quotes: a `\` then stays as it is |
+| `say` | What to do in place of the wrong line, and where the reason is: the AI that broke the rule reads it. `{match}` is the text that matched, and `{line}` the start of the line |
+| `with`, `without` | Texts. The rule holds only in a file that has each text of `with` and none of `without`. A rule without `pattern` is of the whole file: a file in that state fails, for example a file with `if TYPE_CHECKING:` and without `from __future__ import annotations` |
+| `ok` | A word. A line that holds it passes: the person writes the reason beside it, for example `# raw-ok: the load check reads each row` |
+
+The check `rules` looks only at what a change makes new: a line that the change adds, and a file that the change
+brings into the state of a rule of the whole file. So a rule needs no list of the old problems of the repository. The
+name of the rule is the first word of its message, and `akasha retro` counts by it.
+
+## `[code]`
+
+The check `code` reads each changed Python file, and stops what a machine sees in one file before the file runs. It
+looks only at what the change makes new: a file that did not parse before, a name that was undefined before, and a
+function that was inside another before pass.
+
+| Key | Value |
+|:--|:--|
+| `on` | Rules of the style of a team, which Akasha asks only when the team names them: `nested` (the change makes a function inside a function: no test and no other caller reaches the inner one), `any` (a new line gives the type `Any`). Not in a test file |
+| `off` | Rules that the team does not use: `parse` (a changed file does not parse any more: each rule that reads the code skips such a file without a word), `undefined` (the change leaves a name in capitals that the file does not define or import: a rename or a delete missed one use, and the line fails when it runs. Not in a test file, and not in a file that makes names while it runs, with `from x import *` or `globals()`), `header` (the first line of a file is a comment with the path of a Python file, such as `# src/orders/export.py`, and the file has another path: it moved, and the comment sends the next reader to the old place. A file without such a line passes), and the rules of `on` |
+| `allow` | `"<rule>: <file pattern>"`: the rule does not hold for these files, for example `"nested: src/cli/**"` |
+
+The Python that runs Akasha reads the file. A file with newer syntax than that Python does not parse there, and the
+message names the version: run Akasha with the Python of the product, or turn `parse` off.
+
+Akasha asks the rules of `[rules]`, of `code`, of `[ops]`, and `function` and `file` of `[size]` two times: right after each edit
+of a file of a task, of that file only, and in `akasha check`, of the whole change.
 
 ## `[size]`
 

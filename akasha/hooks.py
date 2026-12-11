@@ -17,11 +17,11 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from akasha import (agent, approval, board, checks, config, flow, progress, repo, review, secrets, told, trace, usage,
-                    version, work)
+from akasha import (agent, approval, board, checks, config, flow, product, progress, repo, review, secrets, told, trace,
+                    usage, version, work)
 from akasha.checks import matches
 from akasha.guard import check_command, check_edit, folders, harmless
-from akasha.task import Task, all_local, load, records
+from akasha.task import Task, all_local, load, own_records, records
 
 SHELL_TOOLS = ("Bash", "PowerShell", "shell", "exec_command", "local_shell")
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch")
@@ -37,6 +37,7 @@ LOCAL_SECONDS = 5               # the part of tidy without GitHub: git removes t
 TIDY_SECONDS = 8
 SESSION_SECONDS = 10
 OTHERS_SHOWN = 8
+EARLY_SHOWN = 8                 # the lines of the rules that an edit broke
 SEEN = config.STATE_DIR / "seen.json"
 # Commands that the agent engine runs without a permission prompt, with the options that each one may have: they
 # change only the task of this person. `check --ci --config`, `resume --force`, and the others ask the person first.
@@ -470,6 +471,33 @@ def _overlaps(root: Path, paths: list[Path]) -> list[str]:
     return notices
 
 
+def _early(root: Path, paths: list[Path]) -> list[str]:
+    """What each edited file of a task breaks: the rules that one file can answer (product.early), as the checks of
+    the task ask them of the whole change later. The records of the task are no code."""
+    found: list[str] = []
+    team = None
+    for task in all_local(root):
+        tree = Path(task.workcopy) if task.workcopy else None
+        mine = [path for path in paths if tree is not None and repo.inside(path, tree)
+                and not repo.inside(path, tree / records(task))]
+        if not mine:
+            continue
+        team = team or flow.rules(root)
+        names = [path.resolve().relative_to(tree.resolve()).as_posix() for path in mine]
+        names = [name for name in names if product.answers(team, name, own_records(task))]
+        if not names:
+            continue
+        # The changes of the task only, as `akasha check` counts them
+        base = repo.git(tree, "merge-base", "HEAD", f"origin/{repo.default_branch(root)}").stdout.strip() or task.base
+        broke: list[str] = []
+        for name in names:
+            broke += product.early(team, tree, base, name, own_records(task))
+        if broke:
+            trace.note(root, "edit_failed", task=task.id, rules=sorted({line.split(" — ")[0] for line in broke}))
+        found += broke
+    return found
+
+
 def after_tool(root: Path, cwd: Path, tool: str, tool_input: dict) -> int:
     edited = _edited(tool, tool_input, cwd) if tool in EDIT_TOOLS else []
     found = []
@@ -482,6 +510,12 @@ def after_tool(root: Path, cwd: Path, tool: str, tool_input: dict) -> int:
     if found:
         print("Akasha found a secret key. Remove it and read the key from the environment: " + "; ".join(found),
               file=sys.stderr)
+        return 2
+    broke = _in_time(lambda: _early(root, edited), LOCAL_SECONDS) if edited else []
+    if broke:
+        more = f"\n… and {len(broke) - EARLY_SHOWN} more" if len(broke) > EARLY_SHOWN else ""
+        print("Akasha examined this edit, and `akasha check` fails on it. Repair it now, before the next file:\n"
+              + "\n".join(broke[:EARLY_SHOWN]) + more, file=sys.stderr)
         return 2
     try:
         notices = _overlaps(root, edited)

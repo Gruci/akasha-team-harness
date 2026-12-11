@@ -13,7 +13,10 @@
 
 A limit is a signal, not the goal: the goal is code where one part changes for one reason. So the check never asks
 to cut an old file into pieces. It looks only at what the change makes new or longer, and an administrator can change
-each number. The limit of a task does not stop an administrator: a rename across the repository is their task."""
+each number. The limit of a task does not stop an administrator: a rename across the repository is their task.
+
+One file can answer `function` and `file`: the hook after an edit asks them of the edited file (`early`), so that the
+AI repairs it at once. `task` needs the whole change, and waits for `akasha check`."""
 
 from __future__ import annotations
 
@@ -22,7 +25,7 @@ from pathlib import Path
 
 from akasha import core, diff
 from akasha.config import Team
-from akasha.repo import git, names
+from akasha.repo import names
 from akasha.sheets import CODE
 from akasha.task import outside
 
@@ -54,9 +57,36 @@ def _code(path: str, own: tuple[str, ...]) -> bool:
     return path.endswith(CODE) and not core.TEST.search(path) and outside(path, own)
 
 
-def _at(tree: Path, commit: str, path: str) -> str | None:
-    shown = git(tree, "show", f"{commit}:{path}")
-    return shown.stdout if shown.returncode == 0 else None
+def _of_file(team: Team, tree: Path, base: str, path: str) -> list[str]:
+    """What the rules `file` and `function` say of one file of code."""
+    try:
+        text = (tree / path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    stops = []
+    old = diff.at(tree, base, path)
+    if team.size_file:
+        now, before = text.count("\n") + 1, (old.count("\n") + 1 if old is not None else 0)
+        if now > team.size_file and now > before:
+            grew = f"this change makes it longer ({before} before)" if before > team.size_file else \
+                "this change takes it over the limit" if before else "it is new"
+            stops.append(f"file — {path} has {now} lines, the limit is {team.size_file}, and {grew}. Put the new "
+                         "code into a file of its own responsibility in the same area")
+    if team.size_function and path.endswith(core.PY):
+        before_sizes = _functions(old) if old is not None else {}
+        for name, (line, size) in _functions(text).items():
+            if size > team.size_function and size > before_sizes.get(name, (0, 0))[1]:
+                stops.append(f"function — {path}:{line} {name} has {size} lines, and the limit is "
+                             f"{team.size_function}. Extract the steps that have a name of their own; each one "
+                             "does one thing")
+    return stops
+
+
+def early(team: Team, tree: Path, base: str, path: str, own: tuple[str, ...] = ()) -> list[str]:
+    """What `function` and `file` say of one edited file, right after the edit."""
+    if not (team.size_function or team.size_file) or not _code(path, own) or not (tree / path).is_file():
+        return []
+    return _of_file(team, tree, base, path)
 
 
 def examine(team: Team, tree: Path, base: str, changed: list[str], own: tuple[str, ...] = (), admin: bool = False) \
@@ -65,27 +95,9 @@ def examine(team: Team, tree: Path, base: str, changed: list[str], own: tuple[st
     if not (team.size_function or team.size_file or team.size_task):
         return "NOT_NEEDED", "the team turned each limit of [size] off", []
     stops, notes = [], []
-    code = [path for path in changed if _code(path, own) and (tree / path).is_file()]
-    for path in code:
-        try:
-            text = (tree / path).read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        old = _at(tree, base, path)
-        if team.size_file:
-            now, before = text.count("\n") + 1, (old.count("\n") + 1 if old is not None else 0)
-            if now > team.size_file and now > before:
-                grew = f"this change makes it longer ({before} before)" if before > team.size_file else \
-                    "this change takes it over the limit" if before else "it is new"
-                stops.append(f"file — {path} has {now} lines, the limit is {team.size_file}, and {grew}. Put the new "
-                             "code into a file of its own responsibility in the same area")
-        if team.size_function and path.endswith(core.PY):
-            before_sizes = _functions(old) if old is not None else {}
-            for name, (line, size) in _functions(text).items():
-                if size > team.size_function and size > before_sizes.get(name, (0, 0))[1]:
-                    stops.append(f"function — {path}:{line} {name} has {size} lines, and the limit is "
-                                 f"{team.size_function}. Extract the steps that have a name of their own; each one "
-                                 "does one thing")
+    for path in changed:
+        if _code(path, own) and (tree / path).is_file():
+            stops += _of_file(team, tree, base, path)
     if team.size_task:
         counted = {path: sum(count) for path, count in diff.counts(tree, base, renames=True).items()
                    if _code(path, own)}

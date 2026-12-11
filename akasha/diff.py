@@ -1,14 +1,17 @@
-"""The lines that a change adds. The checks of the product (sheets.py, ops.py, size.py) look only at what a change
-makes new, so that a repository with old code can turn each rule on."""
+"""The lines that a change adds. The checks of the product (sheets.py, ops.py, size.py, code.py) look only at what a
+change makes new, so that a repository with old code can turn each rule on."""
 
 from __future__ import annotations
 
+import difflib
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from akasha.repo import batches, git
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+LONG = 3000                    # lines: git compares a longer file
 
 
 def added(tree: Path, base: str, paths: list[str]) -> dict[str, list[tuple[int, str]]]:
@@ -32,6 +35,35 @@ def added(tree: Path, base: str, paths: list[str]) -> dict[str, list[tuple[int, 
         elif path and line.startswith("+"):
             found.setdefault(path, []).append((at, line[1:]))
             at += 1
+    return found
+
+
+@lru_cache(maxsize=2048)
+def at(tree: Path, commit: str, path: str) -> str | None:
+    """The text of a file at a commit, or None when the commit does not have it. Several checks ask for the same
+    file: git reads it once."""
+    shown = git(tree, "show", f"{commit}:{path}")
+    return shown.stdout if shown.returncode == 0 else None
+
+
+def of_file(tree: Path, base: str, path: str) -> list[tuple[int, str]]:
+    """The lines that one file of the work copy has and the base commit does not, right after an edit. A new file is
+    not in the index then, and `git diff` does not show it: each of its lines is new. The hook runs after each edit,
+    so it starts git only for the text at the base commit (`at`), and compares the lines here."""
+    try:
+        now = (tree / path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    old = at(tree, base, path)
+    if old is None:
+        return list(enumerate(now, 1))
+    before = old.splitlines()
+    if max(len(now), len(before)) > LONG:
+        return added(tree, base, [path]).get(path, [])
+    found = []
+    for kind, _from, _to, start, end in difflib.SequenceMatcher(None, before, now, autojunk=False).get_opcodes():
+        if kind in ("insert", "replace"):
+            found += [(line + 1, now[line]) for line in range(start, end)]
     return found
 
 

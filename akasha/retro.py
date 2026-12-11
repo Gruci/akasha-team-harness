@@ -26,6 +26,11 @@ def report(root: Path) -> list[str]:
     if server:
         lines.append("On this computer, failed on GitHub after they passed here: " + ", ".join(
             f"{name} {count}" for name, count in server.most_common(5)))
+    edits = Counter(rule for item in items if item.get("kind") == "edit_failed" for rule in item.get("rules") or [])
+    if edits:
+        # A rule that many edits break is a rule that the AI did not know before it wrote: a line for the guides
+        lines.append("Rules that an edit broke on this computer, repaired at once: " + ", ".join(
+            f"{name} {count}" for name, count in edits.most_common(5)))
     if blocks:
         lines.append("Stopped actions on this computer: " + "; ".join(f"{count}× {reason}" for reason, count in
                                                                       blocks.most_common(5)))

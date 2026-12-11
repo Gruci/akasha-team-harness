@@ -159,7 +159,9 @@ one looks only at what the change makes new, so a team turns a rule on in a repo
 | `proof` | A rule or a value of the preview has no test with its mark (`akasha: rule=<key>`, `akasha: value=<key>` in a comment of a test file) |
 | `scope` | The plan has no steps, a rule of the preview is in no step, or the task changes a file of code that no step names. A test, the sheet of an area, and the records need no step. A rule is its key in `- rules:`, with a comma between two keys: when a rule has no step, the check names each piece of those lines that it did not read as a key (`csv-filter;`). Akasha asks the first two before the review of the plan too (see "The notes between the steps") |
 | `map` | See "The map of the product" |
-| `ops` | A new line of a migration removes or renames a table or a column, two migrations have one number, a new line reads a setting that the file of the settings does not name, calls another system without a time limit, or catches an error and does nothing with it (`[ops]`) |
+| `rules` | A new line matches the pattern of a rule of the team itself, or the change brings a file into the state that such a rule names (`[rules.<name>]`). A team without such rules has no check `rules` |
+| `code` | A changed Python file does not parse any more, or the change leaves a name in capitals that the file does not define or import: a rename missed one use, or the first line of a file names the path of another file: the file moved. With `[code] on`, also a new function inside a function, and a new line with the type `Any` |
+| `ops` | A new line of a migration removes or renames a table or a column, two migrations have one number, a new line reads a setting that the file of the settings does not name, calls another system without a time limit, catches an error and does nothing with it, or turns the check of a TLS certificate off (`[ops]`) |
 | `size` | A function that the change makes or makes longer is over the limit (Python), a file over the limit grows, or the task changes more lines of code than the limit (`[size]`). A move of a file counts as no change |
 | `integration` | The change touches a file of `[preview] data`, the team has a check with `kind = "integration"`, and none of them ran |
 | `consistency` | A new public name is there already: see below |
@@ -170,6 +172,16 @@ engine, goes on at the right place.
 
 The check `ops` reads only the lines of the change, and is no proof that the product runs: Akasha cannot see a
 server. The command of `[deploy] verify` examines the product after the deployment.
+
+One file can answer the rules of `rules`, of `code`, of `ops`, and of `size` for a function and a file. Akasha asks
+them a first time right after each edit of a file of a task, of that file only, and tells the agent engine what the
+edit broke. The AI repairs it then, with the file still in its context, and not after the tests of the team ran.
+`akasha check` asks the same rules again of the whole change, so an engine without hooks meets them too.
+
+A new session knows nothing of what the team learned. A rule of `[rules]` is how the team tells it: when a problem
+came back, an administrator writes one table, with the pattern of the wrong line and what to do in its place. Each
+session after it, of each person and each agent engine, meets the rule at the edit. `akasha retro` counts the rules
+that edits broke: a rule that many edits break belongs in the guides too, so that the AI knows it before it writes.
 
 ## The two reviews
 
@@ -491,6 +503,7 @@ as before.
 | A command | `gh pr merge` and an approval of a pull request by the agent engine | Akasha lands each task, and needs no approval of a pull request |
 | A command | A recursive delete outside the project | It deletes what Akasha cannot restore |
 | After an edit | A secret key in the file | It must not go into git |
+| After an edit | In a task: a rule of `rules`, `code`, `ops`, or `size` that the edited file breaks (see "The checks of the product"). The edit stays, and the message goes to the agent engine | The AI repairs it at once, and not after the checks ran |
 
 The hooks examine the repository that a tool acts on, not only the folder of the session: a session that started in
 another folder meets the same rules when it edits the repository or runs `git -C <repository>`.

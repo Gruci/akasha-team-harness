@@ -1,6 +1,6 @@
-"""A record of what stopped the work on this computer: failed checks, stopped commands, and plan reviews that asked
-for changes. The retro reads it with the records of the merged pull requests, so that a repeated problem becomes a
-new check of the team."""
+"""A record of what stopped the work on this computer: failed checks, stopped commands, edits that broke a rule, and
+plan reviews that asked for changes. The retro reads it with the records of the merged pull requests, so that a
+repeated problem becomes a new check of the team."""
 
 from __future__ import annotations
 

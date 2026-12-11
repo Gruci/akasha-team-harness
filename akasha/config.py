@@ -36,7 +36,7 @@ CHECK_SETTINGS = ("required", "setup", "run_all_when")
 # The checks of Akasha itself, in flow.py and on the server: a check of the team cannot take their names
 RESERVED_CHECKS = CHECK_SETTINGS + ("secrets", "data", "screen", "version", "quick", "admin_only", "gate",
                                     "evidence", "consistency", "folders", "map", "proof", "ops", "size", "scope",
-                                    "integration")
+                                    "integration", "code", "rules")
 ONE_LINE_CHECKS = ("tests", "lint")          # a check with one command line: tests = "<command>"
 CHECK_NAME = re.compile(r"[A-Za-z0-9_-]+")
 NOT_IN_BRANCH = re.compile(r"[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{")
@@ -72,8 +72,12 @@ _KEYS: dict[str, set[str] | None] = {
     "ops": {"migrations", "env", "off", "allow"},
     "models": {"work", "review"},
     "size": {"function", "file", "task"},
+    "code": {"on", "off", "allow"},
+    "rules": None,                           # the team names its rules
 }
-OPS_RULES = ("migration", "env", "timeout", "silent")
+OPS_RULES = ("migration", "env", "timeout", "silent", "tls")
+CODE_RULES = ("parse", "undefined", "header", "nested", "any")
+CODE_STYLE = ("nested", "any")               # rules of the style of a team: on only when [code] on names them
 SIZE_FUNCTION, SIZE_FILE, SIZE_TASK = 100, 800, 1500
 
 
@@ -93,6 +97,21 @@ class Boundary:
     forbidden: tuple[str, ...] = ()
     exceptions: tuple[tuple[str, str], ...] = ()
     acyclic: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One rule of [rules.<name>]: a rule of the team itself, which one line or one file can break (lines.py).
+    `pattern`: a regular expression, and a new line that matches it fails. Without it, the rule is of the whole
+    file: a file with each text of `needs` and none of `lacks` fails."""
+    name: str
+    files: tuple[str, ...]                   # where the rule holds
+    say: str                                 # what to do: the AI that broke the rule reads it
+    excepted: tuple[str, ...] = ()           # files where it does not hold
+    pattern: str = ""
+    needs: tuple[str, ...] = ()              # the rule holds only in a file with each of these texts
+    lacks: tuple[str, ...] = ()              # and with none of these
+    ok: str = ""                             # a line with this word passes: the reason stands beside it
 
 
 @dataclass(frozen=True)
@@ -152,6 +171,10 @@ class Team:
     ops_env: tuple[str, ...] = ()            # the files that name each setting of the server. () is .env.example
     ops_off: tuple[str, ...] = ()            # the rules of the check ops that the team does not use
     ops_allow: tuple[tuple[str, str], ...] = ()      # (rule, file pattern): the rule does not hold for these files
+    rules: tuple[Rule, ...] = ()             # the rules of the team itself, one line each (lines.py)
+    code_on: tuple[str, ...] = ()            # the rules of style of the check code that the team asks (code.py)
+    code_off: tuple[str, ...] = ()           # the rules of the check code that the team does not use
+    code_allow: tuple[tuple[str, str], ...] = ()     # (rule, file pattern): the rule does not hold for these files
     size_function: int = SIZE_FUNCTION       # lines of one function. 0 turns the limit off (size.py)
     size_file: int = SIZE_FILE               # lines of one file of code
     size_task: int = SIZE_TASK               # lines of code that one task changes
@@ -361,22 +384,52 @@ def _boundaries(section: dict) -> tuple[Boundary, ...]:
     return tuple(found)
 
 
-def _ops_rules(value: object, where: str) -> tuple[str, ...]:
+RULE_KEYS = ("files", "except", "pattern", "say", "with", "without", "ok")
+
+
+def _team_rules(section: dict, unknown: list[str]) -> tuple[Rule, ...]:
+    """The rules of [rules.<name>]."""
+    found = []
+    for name, value in section.items():
+        where = f"[rules.{name}]"
+        if not CHECK_NAME.fullmatch(name) or not isinstance(value, dict):
+            raise ConfigError(f"{CONFIG_FILE}: {where} is a table with a name of letters, digits, - and _")
+        unknown += [f"{where} {key}" for key in sorted(set(value) - set(RULE_KEYS))]
+        rule = Rule(name, _patterns(value.get("files", []), f"{where} files"), _text(value.get("say"), f"{where} say"),
+                    _patterns(value.get("except", []), f"{where} except"),
+                    _text(value["pattern"], f"{where} pattern") if "pattern" in value else "",
+                    _strings(value.get("with", []), f"{where} with"),
+                    _strings(value.get("without", []), f"{where} without"),
+                    _text(value["ok"], f"{where} ok") if "ok" in value else "")
+        if not rule.files:
+            raise ConfigError(f"{CONFIG_FILE}: {where} files names the files where the rule holds")
+        if not rule.pattern and not rule.needs:
+            raise ConfigError(f"{CONFIG_FILE}: {where} has a pattern (a new line that matches it fails), or with "
+                              "(a file with each of these texts fails)")
+        try:
+            re.compile(rule.pattern)
+        except re.error as error:
+            raise ConfigError(f"{CONFIG_FILE}: {where} pattern is no regular expression: {error}") from None
+        found.append(rule)
+    return tuple(found)
+
+
+def _rules(value: object, where: str, known: tuple[str, ...]) -> tuple[str, ...]:
     rules = _strings(value, where)
-    wrong = [rule for rule in rules if rule not in OPS_RULES]
+    wrong = [rule for rule in rules if rule not in known]
     if wrong:
-        raise ConfigError(f"{CONFIG_FILE}: {where} names {wrong[0]}, and the rules are {', '.join(OPS_RULES)}")
+        raise ConfigError(f"{CONFIG_FILE}: {where} names {wrong[0]}, and the rules are {', '.join(known)}")
     return rules
 
 
-def _ops_allow(value: object) -> tuple[tuple[str, str], ...]:
-    """[ops] allow: each item is "<rule>: <file pattern>"."""
+def _allow(value: object, section: str, known: tuple[str, ...], example: str) -> tuple[tuple[str, str], ...]:
+    """[ops] allow and [code] allow: each item is "<rule>: <file pattern>"."""
     found = []
-    for item in _strings(value, "[ops] allow"):
+    for item in _strings(value, f"[{section}] allow"):
         rule, colon, files = item.partition(":")
-        if not colon or rule.strip() not in OPS_RULES or not files.strip():
-            raise ConfigError(f'{CONFIG_FILE}: [ops] allow is "<rule>: <file pattern>", for example "migration: '
-                              f'db/migrations/0042_drop.sql". The rules are {", ".join(OPS_RULES)}')
+        if not colon or rule.strip() not in known or not files.strip():
+            raise ConfigError(f'{CONFIG_FILE}: [{section}] allow is "<rule>: <file pattern>", for example '
+                              f'"{example}". The rules are {", ".join(known)}')
         found.append((rule.strip(), pattern(files.strip())))
     return tuple(found)
 
@@ -458,8 +511,12 @@ def team_from(data: dict) -> Team:
         boundaries=boundaries,
         ops_migrations=_patterns((ops := data.get("ops", {})).get("migrations", []), "[ops] migrations"),
         ops_env=_patterns(ops.get("env", []), "[ops] env"),
-        ops_off=_ops_rules(ops.get("off", []), "[ops] off"),
-        ops_allow=_ops_allow(ops.get("allow", [])),
+        ops_off=_rules(ops.get("off", []), "[ops] off", OPS_RULES),
+        ops_allow=_allow(ops.get("allow", []), "ops", OPS_RULES, "migration: db/migrations/0042_drop.sql"),
+        rules=_team_rules(data.get("rules", {}), unknown),
+        code_on=_rules((code := data.get("code", {})).get("on", []), "[code] on", CODE_STYLE),
+        code_off=_rules(code.get("off", []), "[code] off", CODE_RULES),
+        code_allow=_allow(code.get("allow", []), "code", CODE_RULES, "nested: src/cli/**"),
         size_function=_limit((size := data.get("size", {})).get("function", SIZE_FUNCTION), "[size] function"),
         size_file=_limit(size.get("file", SIZE_FILE), "[size] file"),
         size_task=_limit(size.get("task", SIZE_TASK), "[size] task"),
