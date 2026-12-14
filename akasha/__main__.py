@@ -217,6 +217,9 @@ def _status(root: Path, task_id: str | None) -> int:
               + (f" · {task.pr}" if task.pr else ""))
         print(f"  work copy: {task.workcopy} · records: {records(task)}/" + (f" · {what}: {plan}" if plan else ""))
         print(f"  next: {flow.next_step(task)}")
+        failed = flow.failed_line(task)
+        if failed:
+            print(f"  {failed}")
     return 0
 
 
@@ -304,12 +307,23 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "review":
         if not args.verdict:
             from akasha import reviewer
-            task = reviewer.run(root, args.task)
-            print(f"The reviewer command gave {task.review['verdict']}" + flow.review.told(task)
-                  + f". next: {flow.next_step(task)}")
+            task, subject = reviewer.run_with_subject(root, args.task)
+            said, told = (task.result, flow.review.result_told(task)) if subject == "result" else \
+                (task.review, flow.review.told(task))
+            print(f"The reviewer command gave {said['verdict']} to the {subject}.{told} next: {flow.next_step(task)}")
             return 0
+        before = load(root, args.task)
         task = flow.self_review(root, args.task, args.verdict)
-        print(f"Recorded a self-review: {task.review['verdict']}. next: {flow.next_step(task)}")
+        subject = "change" if task.kind == "quick" else "plan"
+        if task.result.get("rounds") != before.result.get("rounds"):
+            if task.review.get("rounds") != before.review.get("rounds"):
+                # Another review also finished. Show both records rather than guessing which one was ours.
+                print(f"Recorded a self-review. Current {subject}: {task.review['verdict']}. "
+                      f"Current result: {task.result['verdict']}. next: {flow.next_step(task)}")
+                return 0
+            subject = "result"
+        said = task.result if subject == "result" else task.review
+        print(f"Recorded a self-review of the {subject}: {said['verdict']}. next: {flow.next_step(task)}")
         return 0
     if args.command == "check":
         if not args.task:

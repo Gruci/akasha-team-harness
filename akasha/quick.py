@@ -25,7 +25,7 @@ from akasha import core, forms
 from akasha.checks import ADMIN_PATHS, matches, touches
 from akasha.config import Team
 from akasha.repo import default_branch, git, names
-from akasha.task import Task, each, folders_of, outside, own_records, record, record_folders, records
+from akasha.task import PLAN, Task, each, folders_of, outside, own_records, record, record_folders, records
 
 IMPACT = "impact.md"
 DOCS = ("**/*.md", "**/*.txt", "**/*.rst", "**/*.adoc")      # text for people: no code imports it
@@ -110,10 +110,14 @@ def reviewed(task: Task, now: str) -> bool:
     return not needs_review(task) or (task.review.get("verdict") == "PASS" and task.review.get("plan_sha") == now)
 
 
+def from_records(names: set[str]) -> bool:
+    """A quick task makes a preview of its change. An upgrade adds a plan and can leave the old impact.md."""
+    return IMPACT in names and PLAN not in names
+
+
 def marked(team: Team, changed: list[str]) -> list[str]:
-    """The tasks that a pull request marks as quick: their records in the changed files have impact.md. The records
-    are in [work] records before the landing and in the archive after it (task.placed)."""
-    return sorted({task for task, names in record_folders(team, changed).values() if IMPACT in names})
+    """The quick tasks in the records of the pull request, in work or in the archive."""
+    return sorted({task for task, names in record_folders(team, changed).values() if from_records(names)})
 
 
 def server(team: Team, root: Path, base: str, changed: list[str]) -> tuple[str, str] | None:

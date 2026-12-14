@@ -202,5 +202,9 @@ def approve(root: Path, task: Task, session: str, current: str = "", typed: bool
         task.approval["source"] = "terminal" if task.kind in ("full", "quick") else task.approval["source"]
         task.approval["typed"] = True
     task.heard = {}
+    if (task.stats.get("akasha") or {}).get("started"):
+        # For the retro: an approval again writes a new time over `at`. A task that an older Akasha started keeps
+        # none: its first approval can be past
+        task.stats.setdefault("approved_first", int(time.time()))
     save(root, task)
     return ""

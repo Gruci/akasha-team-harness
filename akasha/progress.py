@@ -51,7 +51,8 @@ class Facts:
     shown: bool = False          # the person sees the current version (the preview, or the plan of a task without a
                                  # screen) and did not answer yet
     approved: bool = False       # the approval holds for the current version
-    plan_ready: bool = False     # the plan is written, with its notes: it waits for its review
+    plan_ready: bool = False     # the plan is written, with its notes: it waits for its review. For a quick task:
+                                 # the change and impact.md are there
     plan_passed: bool = False    # the review of the plan (of the change, for a quick task) passed this version
     checks_passed: bool = False  # the checks passed on the code of the task as it is now
     result_needed: bool = False
@@ -91,13 +92,16 @@ def where(facts: Facts) -> tuple[str, str]:
     if facts.status == "landing":
         return "merge", "repair" if phase == "land-fix" else "work"
     if facts.kind == "quick":
-        if not facts.checks_passed:
+        # The order of a quick task: the change with impact.md, its review, the approval of the person, then the
+        # checks and the summary, which are part of the merge here. The checks can pass before the approval too:
+        # the stage follows the review and the approval, so a task that waits for the person says so
+        if not facts.plan_ready:
             return "build", "repair" if phase == "check-fix" else "work"
         if not facts.plan_passed:
-            return "review", "work"
+            return "review", "repair" if phase == "result-fix" else "work"
         if not facts.approved:
             return WAITS, "person" if facts.shown else "work"
-        return "merge", "work"
+        return "merge", "repair" if phase in ("check-fix", "land-fix") else "work"
     plan_first = facts.kind in ("no-screen", "agent")
     if not plan_first and not facts.approved:
         if facts.shown:

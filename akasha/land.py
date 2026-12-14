@@ -20,11 +20,12 @@ import re
 import time
 from pathlib import Path
 
-from akasha import (agent, archive, board, checks, core, github, pr, quick, repo, review, trace, turn, usage, version,
-                    work)
+from akasha import (VERSION, agent, archive, board, checks, core, github, pr, quick, repo, review, trace, turn, usage,
+                    version, work)
 from akasha.config import Team
-from akasha.flow import BRANCH_GONE, ask_help, drop, gate, pending, records_only, rules, save_records, taken
-from akasha.task import SUMMARY, Task, load, outside, own_records, record, records, save
+from akasha.flow import (BRANCH_GONE, ask_help, drop, gate, pending, records_only, refuted, rules, save_records,
+                         taken)
+from akasha.task import SUMMARY, Task, load, outside, own_records, record, records, refresh, save
 
 POLL_SECONDS = 15
 DEPLOY_GRACE = 120             # seconds after the merge before Akasha decides that no deployment started
@@ -66,9 +67,11 @@ def _ready(task: Task) -> str:
 
 
 def _moved(task: Task) -> bool:
-    """True when the work copy changed after the checks passed (or after the landing merged the default branch)."""
+    """True when the work copy changed after the checks passed (or after the landing merged the default branch), or
+    the checks ran again on the same code and failed (flow.refuted)."""
     tree = Path(task.workcopy)
-    return work.dirty(tree) or work.head(tree) not in (task.checks.get("commit"), task.checks.get("landed"))
+    return work.dirty(tree) or work.head(tree) not in (task.checks.get("commit"), task.checks.get("landed")) \
+        or refuted(task)
 
 
 def land(root: Path, task_id: str, wait: float = 0) -> tuple[str, list[str]]:
@@ -96,7 +99,10 @@ def land(root: Path, task_id: str, wait: float = 0) -> tuple[str, list[str]]:
         if not gate(task) and records_only(task, team):
             # The answer of the review of the result, or the summary, is in no commit yet: the checks passed on the
             # code, so the landing saves the records itself, and asks for no check again
-            told = save_records(root, team, task, push=False)
+            try:
+                told = save_records(root, team, task, push=False)
+            except RuntimeError as error:             # a file of the product changed, or a record has a secret
+                return BLOCKED, [str(error)]
         problem = _ready(task) or _core(root, team, task)
         if problem:
             return BLOCKED, [problem]
@@ -158,6 +164,10 @@ def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool) -> tuple
     failed = _computer_checks(root, task, tree, checked)
     if failed:
         return failed
+    if work.dirty(tree):
+        # A file changed since the landing examined the work (_ready): the commits of the landing take the index
+        # alone, and this change passed no check
+        return BLOCKED, [f"the work copy changed after the checks. Run `akasha check {task.id}`, then land again"]
     # The checks hold for this commit: the checked work with the latest default branch. Akasha keeps it before the
     # push, so that a landing that stops here continues, and does not ask for the checks again
     task.checks["landed"] = work.head(tree)
@@ -174,7 +184,11 @@ def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool) -> tuple
     # repair: the records are in the archive already), the landing makes an empty one. Else no run would start, and
     # the landing would wait for ever
     if work.skips_ci(tree) or work.published(tree, task.branch):
-        work.commit(tree, f"akasha: land {task.title}", allow_empty=True)
+        try:
+            head = work.head(tree)                    # an empty commit: it holds the files of its parent
+            work.commit_index(tree, f"akasha: land {task.title}", work.tree_of(tree, head), head, allow_empty=True)
+        except RuntimeError as error:
+            return BLOCKED, [f"{error}. Run `akasha check {task.id}`, then land again"]
     task.checks["landed"] = work.head(tree)
     save(root, task)
     # Ready only now: a draft is a task in work on the board, and ready asks the code owners for a review. Before the
@@ -190,6 +204,7 @@ def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool) -> tuple
                          f"{task.id}` again: it merges them, and runs the checks of this computer on the result"]
     task.status = "landing"
     task.checks["landed"] = work.head(tree)
+    task.stats.setdefault("akasha", {})["landed"] = VERSION     # for the retro: the Akasha that brought it to the merge
     turn.enter(task)                                  # the end of the line of the landings (turn.py)
     # The usage of the task so far goes into its stats, and with them into the pull request: the retro of the
     # team reads it there. The landing that sees the merge counts once more (_finish)
@@ -370,7 +385,8 @@ def _failed_runs(view: dict, failed: list[str]) -> list[str]:
 
 
 def _merge(root: Path, task: Task, view: dict) -> str:
-    """Merge the pull request at its current head. "" when it merged, "later" when GitHub asks to try again (the head
+    """Ask GitHub to merge the pull request at its current head. "" when GitHub took the request: the pull request
+    tells whether it merged (_follow). "later" when GitHub asks to try again (the head
     moved, or GitHub still computes whether it can merge), else the error."""
     done = repo.gh(root, "pr", "merge", str(task.number), "--squash", "--match-head-commit",
                    str(view.get("headRefOid")), "--subject", f"{task.title} (#{task.number})",
@@ -406,6 +422,23 @@ def _follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: 
         state, head = view.get("state"), str(view.get("headRefOid") or "")
         if state in (MERGED, CLOSED):
             return _finish(root, team, task, state, view, deadline)
+        gone = refresh(root, task)                    # what the other commands saved while this one waited
+        if gone:
+            return BLOCKED, [f"{gone} while the landing waited, so the landing stopped. `akasha status` tells where "
+                             "the task is"]
+        if task.checks.get(ASKED):
+            # GitHub took the request to merge this head (gh ended with 0), and the pull request is still open: a
+            # merge queue, or GitHub merges a moment later. Akasha only looks: no second request, no update, and
+            # no push. What ends that: another head, a conflict, a draft, a check that failed, or a work copy that
+            # is not the checked work any more. Then the landing judges the pull request anew, as before the request
+            seen = _states(view, team.status_checks)
+            if _holds(task, view, seen):
+                if time.monotonic() >= deadline:
+                    return _asked_late(root, task, view, seen)
+                time.sleep(POLL_SECONDS)
+                continue
+            task.checks = {key: value for key, value in task.checks.items() if key not in (ASKED, ASKED + "_at")}
+            save(root, task)
         # Before the landing changes anything: another call can have put the task into the line again, and
         # another computer can have passed this try
         if turn.rejoin(task, view):
@@ -484,7 +517,12 @@ def _follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: 
                 if akasha_merges and view.get("mergeStateStatus") != "UNKNOWN":
                     error = _merge(root, task, view)
                     if not error:
-                        return _finish(root, team, task, MERGED, {**view, "state": MERGED}, deadline)
+                        # gh ended with 0: GitHub took the request. The pull request tells whether it merged: the
+                        # next look comes at once, and only a merged pull request ends the task (_finish deletes
+                        # the branch, and a deleted branch closes an open pull request)
+                        task.checks = {**task.checks, ASKED: head, ASKED + "_at": time.strftime("%m-%d %H:%M")}
+                        save(root, task)
+                        continue
                     if error != "later":
                         return BLOCKED, [f"gh could not merge: {error}"]
                 elif not akasha_merges and not view.get("autoMergeRequest"):
@@ -492,6 +530,31 @@ def _follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: 
         if time.monotonic() >= deadline:
             return _late(task, view, states, waits)
         time.sleep(POLL_SECONDS)
+
+
+ASKED = "merge_asked"          # in the checks of a task: the head that Akasha asked GitHub to merge, and when
+
+
+def _holds(task: Task, view: dict, states: dict[str, str]) -> bool:
+    """True while the request to merge can still end in a merge by itself. A view without a head tells of no new
+    head: gh did not answer in full."""
+    head = str(view.get("headRefOid") or "")
+    return (not head or head == task.checks.get(ASKED)) and not view.get("isDraft") \
+        and view.get("mergeStateStatus") != "DIRTY" \
+        and not any(value in ("FAIL", "CANCELLED") for value in states.values()) and not _moved(task)
+
+
+def _asked_late(root: Path, task: Task, view: dict, states: dict[str, str]) -> tuple[str, list[str]]:
+    """The result when the deadline passed after GitHub took the request to merge: why the pull request can still
+    be open, and how the person ends the wait."""
+    if view.get("reviewDecision") == "REVIEW_REQUIRED":
+        return _late(task, view, states)              # a rule of GitHub asks for a review: nothing merges before it
+    behind = _behind(root, view)
+    why = f": it is {behind} commits behind {view.get('baseRefName')}" if behind > 0 else ""
+    return WAITING, [f"GitHub took the request to merge ({task.checks.get(ASKED + '_at', '?')}), and the pull request "
+                     f"is not merged yet{why}. A merge queue merges it in its turn: " + AGAIN.format(task=task.id)
+                     + f". When no queue holds it and it stays open, run `akasha check {task.id}`, then land again: "
+                     "Akasha then asks GitHub anew"]
 
 
 def _late(task: Task, view: dict, states: dict[str, str], waits: str = "") -> tuple[str, list[str]]:

@@ -67,6 +67,21 @@ def _only_records(paths: list[str], own: tuple[str, ...]) -> bool:
     return bool(paths) and all(any(_in(path, folder) for folder in own) for path in paths)
 
 
+def _commit_move(tree: Path, task: Task, parent: str, old: str, new: str) -> None:
+    """Commit the move of the records that the index holds, on the commit `parent`. The commit carries the pass of
+    the checks, so it holds the move and nothing else: the folder `new` has the files of `old` in `parent`, each as
+    it was, and no other file differs. RuntimeError else: the index keeps what it holds, and no commit is made."""
+    now = work.tree_id(tree)
+    same = work.tree_of(tree, parent, old)
+    moved = repo.names(tree, "diff", "--name-only", "--no-renames", parent, now)
+    if not same or work.tree_of(tree, now, new) != same or \
+            any(not _in(path, old) and not _in(path, new) for path in moved):
+        raise RuntimeError(f"the move of the records of task {task.id} to the archive is not the only change in "
+                           f"the index of {tree}: a file changed while the landing worked. Run `akasha check "
+                           f"{task.id}`: it examines the work as it is")
+    work.commit_index(tree, f"akasha: archive the records of {task.title}", now, parent)
+
+
 def move(root: Path, team: Team, task: Task) -> bool:
     """Move the records of the task into the archive, in one commit. True when it moved them now. The work copy is
     clean before: the landing examined it. The task keeps the new folder at once, before the push: a push that fails
@@ -76,6 +91,7 @@ def move(root: Path, team: Team, task: Task) -> bool:
     tree, old = Path(task.workcopy), records(task)
     if not (tree / old).is_dir():
         raise RuntimeError(f"the records folder {old} of task {task.id} is not in {tree}")
+    parent = work.head(tree)                            # the commit that the landing examined
     name = _target(tree, team, task)
     new = f"{team.archive_dir}/{name}"
     work.include(tree, new)                             # else git refuses a path that the checkout leaves out
@@ -83,7 +99,9 @@ def move(root: Path, team: Team, task: Task) -> bool:
     moved = repo.git(tree, "mv", old, new)
     if moved.returncode:
         raise RuntimeError(f"git cannot move {old} to {new}: {moved.stderr.strip()[:300]}")
-    work.commit(tree, f"akasha: archive the records of {task.title}")
+    # The commit takes the index alone: a file that changes now stays a change of the work copy, and the landing
+    # stops for it (land._moved)
+    _commit_move(tree, task, parent, old, new)
     task.records_dir, task.records_name = team.archive_dir, name
     save(root, task)
     return True
@@ -111,8 +129,16 @@ def sync(root: Path, team: Team, task: Task) -> str:
         # The move stopped before its commit: the index holds the folder in the archive, the commit the old one
         moving = folders_of(team, staged, [task.id])
         target = [folder for folder in moving if _in(folder, team.archive_dir)]
-        if target and _only_records(staged, tuple(moving)) and not repo.git(tree, "diff", "--quiet").returncode:
-            work.commit(tree, f"akasha: archive the records of {task.title}")
+        source = [folder for folder in moving if not _in(folder, team.archive_dir)]
+        pure = False
+        if target and source and _only_records(staged, tuple(moving)) \
+                and not repo.git(tree, "diff", "--quiet").returncode:
+            try:
+                _commit_move(tree, task, work.head(tree), source[0], target[0])
+                pure = True
+            except RuntimeError:
+                pass
+        if pure:
             new = target[:1]
         elif target:
             return (f"the move of the records of task {task.id} to the archive stopped, and the work copy {tree} has "

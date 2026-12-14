@@ -83,11 +83,13 @@ Notes:
 AKASHA-REVIEW: <task> <digest> CHANGES
 ```
 
-The evidence names the file and the line, or the step of the plan, that you read. The last line is exactly one review
-mark: `PASS` when each item is PASS or N/A, else `CHANGES`. Use the digest of the request or of `akasha status`: a
+Give evidence for each PASS and N/A. Name the file and line or the step of the plan that you read. For N/A, give
+the reason. An empty cell, a dash or “N/A” alone counts as no evidence. End with exactly one review mark.
+Write `PASS` when each item is PASS or N/A, else `CHANGES`. Use the digest of the request or of `akasha status`: a
 mark for another version does not count. The digest of a plan holds `plan.md` and the preview (or the request); the
-digest of a result holds each line that the change adds and removes. Akasha keeps your whole answer in `review.md`
-(the plan) or `result.md` (the result) of the records, and counts a PASS mark only when each item has a row that is
+digest of a result also holds those inputs, the lines added and removed, and the content of changed binary files.
+When the team moves across version 2.3, the task that changes the version uses the earlier format.
+Akasha keeps your answer in `review.md` (plan) or `result.md` (result). A PASS mark needs a row for each item that is
 PASS (or N/A where it may be): a PASS mark without them counts as CHANGES. An answer without a mark, or with a mark
 for another version, records nothing: Akasha then asks you once for your whole answer again, the table and the mark.
 
@@ -96,10 +98,11 @@ for another version, records nothing: Akasha then asks you once for your whole a
 Each repair of the plan asks you again. Akasha keeps the rows of your last review and the plan that you read then, so
 you need not judge each item again:
 
-1. Judge again each item that `status <task> --review` names under "Judge again": it failed, or had no row.
+1. Judge again each item under "Judge again" in `status <task> --review`. A missing row, a failed item and a row
+   without evidence all need a fresh judgment. A team reviewer command judges all items each time.
 2. Read the change of `plan.md`. Judge again each item whose part of the plan the change touches. Also judge again
    each item when the preview or the rules of the team changed since then.
-3. Keep an item only when it passed, the change does not touch its part of the plan, and you have no doubt. Write
+3. Keep an item only when it passed with evidence, its part of the plan did not change and you have no doubt. Write
    `| R4 | KEPT | <why the change does not touch it> |`. Any doubt: judge it again.
 4. Answer with one row for each item, as always. A KEPT row for an item that did not pass counts as no verdict: the
    PASS mark does not count. A review of a result and of a quick task keeps nothing: judge each item each time.

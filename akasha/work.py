@@ -226,6 +226,45 @@ def commit(tree: Path, message: str, allow_empty: bool = False) -> bool:
     return True
 
 
+def tree_id(tree: Path) -> str:
+    """The id of the files that the index holds: what a commit made now would hold."""
+    done = git(tree, "write-tree")
+    if done.returncode:
+        raise RuntimeError(f"git write-tree failed in {tree}: {(done.stderr or done.stdout).strip()[:300]}")
+    return done.stdout.strip()
+
+
+def tree_of(tree: Path, commit: str, folder: str = "") -> str:
+    """The id of the files of a commit, or of one folder of it (`commit` can be an id of files too). "" when git
+    has no such commit or folder."""
+    found = git(tree, "rev-parse", "-q", "--verify", f"{commit}:{folder}" if folder else f"{commit}^{{tree}}")
+    return "" if found.returncode else found.stdout.strip()
+
+
+def commit_index(tree: Path, message: str, holds: str, parent: str, allow_empty: bool = False) -> str:
+    """Commit the index as it is, and nothing more of the work copy: a file that changed after the index was read
+    stays a change of the work copy. Return the commit that holds the files `holds` (tree_id): the new commit on
+    `parent`, or `parent` itself when the index holds nothing new. RuntimeError when that is not so: another commit
+    came into the work copy, or a hook of git changed what the commit holds. The caller records no pass then."""
+    staged = git(tree, "diff", "--cached", "--quiet")
+    if staged.returncode not in (0, 1):
+        raise RuntimeError(f"git diff failed in {tree}: {(staged.stderr or staged.stdout).strip()[:300]}")
+    if head(tree) != parent:
+        raise RuntimeError(f"a commit came into the work copy {tree} that the checks did not read (the head was "
+                           f"{parent[:12]}). Akasha made no commit")
+    made = staged.returncode == 1 or allow_empty
+    if made:
+        done = git(tree, "commit", "-q", "-m", message, *(["--allow-empty"] if allow_empty else []))
+        if done.returncode:
+            raise RuntimeError(f"git commit failed: {(done.stderr or done.stdout).strip()[:300]}")
+    now = head(tree)
+    on = git(tree, "rev-parse", "-q", "--verify", f"{now}^").stdout.strip() if made else now
+    if on != parent or git(tree, "rev-parse", f"{now}^{{tree}}").stdout.strip() != holds:
+        raise RuntimeError(f"the commit {now[:12]} in {tree} holds other files than Akasha read before it: a hook of "
+                           "git that runs at a commit changed them. The commit stays in the work copy")
+    return now
+
+
 def add_all(tree: Path) -> None:
     """Put each change of the work copy into the index. `git add -A` can fail and still add a part, and the commit
     after it passes: for example with a new file in a folder that the checkout leaves out. So a failure stops the

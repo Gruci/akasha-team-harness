@@ -154,7 +154,7 @@ rules, or update Akasha"). The committed `.claude/settings.json` turns the plugi
 team (its `ready` command, else its program).
 
 Codex needs Akasha as a package in the Python of its hooks: on Windows
-`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.2.0"`, elsewhere `python3 -m pip install …`.
+`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.3.0"`, elsewhere `python3 -m pip install …`.
 Codex runs Akasha as `py -3 -X utf8 -m akasha` on Windows and `python3 -m akasha` elsewhere. This install is the
 only one by hand: from Akasha 2.0.7 on, a session start of Codex installs the version of the team by itself (see
 "Change the rules, or update Akasha").
@@ -184,6 +184,10 @@ review rounds of the plans of the last merged tasks of the team, and the actions
 that runs it. It also shows what those tasks used, as an estimate at the list prices of the API: each phase on
 average, the three tasks that used most, the part of the main session, what one repair of each kind costs, and the
 rounds of the reviews of the result (see "The usage of a task" in [how it works](how-it-works.md)).
+One line tells the time from the first approval of the person to the merge, as a median for each kind of task and
+each version of Akasha that landed it, so that a version that made the tasks slower shows. It counts a task only
+when one version started and landed it, as the kind that it has now; it names how many tasks it left out and why, and
+gives no median for fewer than three tasks.
 The akasha-retro skill turns a
 repeated problem into a new check of the team, as an Akasha task. When a new check finds problems in the existing
 code, keep a list of the existing problems that it accepts, and let the list only get shorter.
@@ -208,7 +212,7 @@ No computer takes a version that the team did not fix. `akasha setup` writes the
 | File | What it names | Who reads it |
 |:--|:--|:--|
 | `.github/akasha/.claude-plugin/marketplace.json` | The release tag of the version, as the source of the plugin | Claude Code, on each computer |
-| `AGENTS.md` | The pip line with the tag (`@v2.2.0`) | Codex |
+| `AGENTS.md` | The pip line with the tag (`@v2.3.0`) | Codex |
 
 The workflows name no version: their install step reads `[team] version` of the checkout when it runs. The shared
 settings and `CLAUDE.md` name none either.
@@ -237,6 +241,18 @@ takes the version that the file names, newer or older. Without a change of the f
    `pip install "git+https://github.com/Gruci/akasha-team-harness@v<version>"`.
 5. When `akasha doctor` of the new version names old server rules, or the agent instructions changed in the new
    version, run `akasha setup` again in a task.
+
+A version with another minor number has other rules, and the changelog of the README tells what changes for a team.
+Before such a task:
+
+- Count the open pull requests of the tasks in work (`akasha board`): those whose result passed its review, those in
+  their landing, and those that wait for an auto-merge of GitHub. Land the ones that are close first. After the
+  merge of the version task, each other task merges the default branch and meets the new rules: from 2.2 to 2.3, its
+  result needs its review again, because the digest of a result has another form.
+- Put no other change into the version task. It is the one task that the older form of the evidence still holds for,
+  on both sides: the computer that writes it runs the old version, and the server that reads it runs the new one.
+- To go back, land a task that sets `[team] version` to the old version, in the same way. The tasks in work then
+  need the review of their result once more.
 
 A computer that still takes Akasha from the public repository registers the folder first, once: an Akasha before
 2.0.2 told each person to run `/plugin marketplace add Gruci/akasha-team-harness#v2.0.1`, and a tag never moves. The

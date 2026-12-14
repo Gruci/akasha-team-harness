@@ -13,13 +13,13 @@ from pathlib import Path
 
 from collections.abc import Iterable
 
-from akasha import (agent, approval, archive, board, checks, codemap, config, consistency, core, definitions, evidence,
-                    forms, guard, pr, product, quick, repo, review, screen, sheets, spec, told, trace, usage,
-                    version, work)
+from akasha import (VERSION, agent, approval, archive, board, checks, codemap, config, consistency, core, definitions,
+                    evidence, forms, guard, pr, product, quick, repo, review, screen, sheets, spec, told, trace,
+                    usage, version, work)
 from akasha import notes as step_notes     # `notes` names the lines that a command gives
 from akasha.config import Team
-from akasha.task import (PLAN, PREVIEW, SUMMARY, TASK_ID, Task, all_local, digest, forget, load, new_id,
-                         own_records, record, records, replaced, save)
+from akasha.task import (PLAN, PREVIEW, RESEARCH, SUMMARY, TASK_ID, Task, all_local, digest, forget, load, moved_on,
+                         new_id, own_records, record, records, released, replaced, save)
 from akasha.task import outside as task_outside
 
 STUCK = 3                      # failed checks in a row before Akasha suggests to ask an administrator
@@ -27,6 +27,12 @@ DECISIONS = 'id="akasha-decisions"'       # the box of the questions and the ans
 QUICK = "quick"                            # the check that the change of a quick task is a quick change
 DATA = "data"                              # the check that a change of data has the values of its preview defined
 GATE = "gate"                              # the check that the person approved and the plan passed its review
+UNCHANGED = "unchanged"                    # the check that the commit holds the files that the checks read
+LAST = "last_check"                        # in the stats of a task: the last full run of the checks, when it failed
+REFUTED = "refuted"                        # in the checks of a task: the checks that failed on the files of the pass
+# The records that no check reads: a session writes them after the checks passed, or while they run. A quick task
+# has no plan and no preview that a check reads: its impact.md and the preview that Akasha makes from it are free too
+FREE_RECORDS = (SUMMARY, RESEARCH, step_notes.NOTES, review.REVIEW, review.RESULT, evidence.APPROVAL)
 OPEN_SECONDS = 30                          # the time that the command of the team has to open a preview
 
 
@@ -152,6 +158,9 @@ def next_step(task: Task) -> str:
         return (f"The workers build in the parts: {listed}. When each one is done, run `akasha join {task.id}`, then "
                 f"`akasha check {task.id}`.")
     tree = Path(task.workcopy)
+    if refuted(task):
+        return (f"The checks ran again on the code of their last pass and failed ({', '.join(task.checks[REFUTED])}): "
+                f"that pass does not count any more. Repair it, then run `akasha check {task.id}`.")
     if (work.dirty(tree) or task.checks.get("commit") != work.head(tree)) and not records_only(task):
         return f"Build the change in {task.workcopy}, then run `akasha check {task.id}`." + _steps_line(task)
     lacks = step_notes.missing(task, "build")
@@ -202,6 +211,14 @@ def progress_of(root: Path, task: Task, cost: bool = False):
         page = record(task, PREVIEW)
         current = digest(page) if page.is_file() else ""
         approved = bool(task.approval) and task.approval.get("preview_sha") == current
+    elif kind == "quick":
+        # The review and the approval of a quick task hold the digest of its change and impact.md
+        try:
+            there = tree.is_dir() and bool(quick.changes(tree, quick.base(tree), own_records(task)))
+            current = quick.digest(task) if there else ""
+        except (RuntimeError, OSError):
+            current = ""
+        approved = bool(current) and bool(task.approval) and task.approval.get("change_sha") == current
     else:
         current, approved = task.preview_sha, bool(task.approval)
     lines = usage.lines(root)
@@ -230,16 +247,29 @@ def progress_of(root: Path, task: Task, cost: bool = False):
     try:
         # A record that no commit has yet, for example the answer of a review, moves no task back to its build
         passed_now = bool(task.checks.get("commit")) and checks.passed(task.checks.get("status") or {}) and \
-            tree.is_dir() and (records_only(task) or (not work.dirty(tree)
-                                                      and task.checks.get("commit") == work.head(tree)))
+            tree.is_dir() and not refuted(task) and (
+                records_only(task) or (not work.dirty(tree) and task.checks.get("commit") == work.head(tree)))
     except (RuntimeError, OSError):
         passed_now = False
+    if kind == "quick":
+        shown = task.status == "preview" and bool(task.shown_at) and bool(current) and not approved \
+            and quick.shown_change(task) == current
+        plan_ready, plan_passed = bool(current), bool(current) and quick.reviewed(task, current)
+    else:
+        shown = bool(task.shown_at) and bool(current) and task.preview_sha == current and not approved
+        plan_ready = forms.written(record(task, PLAN)) and not step_notes.missing(task, "plan")
+        plan_passed = review.passed(task)
+    try:
+        result_passed = review.result_passed(task)
+    except RuntimeError as error:
+        # git could not show the change. The hooks that call this keep no error (the end of a turn, the session
+        # start): the cause goes to stderr, and the task keeps its other lines
+        print(f"Akasha could not read the result of task {task.id}: {error}", file=sys.stderr)
+        result_passed = False
     facts = progress.Facts(
-        kind=kind, status=task.status, approved=approved,
-        shown=bool(task.shown_at) and bool(current) and task.preview_sha == current and not approved,
-        plan_ready=forms.written(record(task, PLAN)) and not step_notes.missing(task, "plan"),
-        plan_passed=review.passed(task), checks_passed=passed_now, result_needed=review.result_needed(task),
-        result_passed=review.result_passed(task), deploying=task.status == "merged" and bool(task.checks.get("merge")),
+        kind=kind, status=task.status, approved=approved, shown=shown, plan_ready=plan_ready,
+        plan_passed=plan_passed, checks_passed=passed_now, result_needed=review.result_needed(task),
+        result_passed=result_passed, deploying=task.status == "merged" and bool(task.checks.get("merge")),
         steps=(sum(1 for _step, ended in done if ended), len(done)),
         repair=(phase, number) if phase in progress.REPAIRS else ("", 0))
     price = None
@@ -294,7 +324,7 @@ def _quick_step(task: Task) -> str:
             return (f"Wait for the message of the person. When it approves the change, run `akasha approve "
                     f"{task.id}`; else change it as the person tells.")
         return f"Show the change to the person: `akasha preview {task.id}`, and ask in the chat."
-    if work.dirty(tree) or task.checks.get("commit") != work.head(tree):
+    if work.dirty(tree) or task.checks.get("commit") != work.head(tree) or refuted(task):
         return f"Run `akasha check {task.id}`."
     if not record(task, SUMMARY).is_file():
         return (f"Write {records(task)}/{SUMMARY} (why, what changed, how to undo it when a revert is not enough), "
@@ -341,6 +371,8 @@ def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
     task = Task(id=new_id(title, name), title=title.strip(), scope=patterns, records_dir=team.records_dir,
                 stats={"uid": usage.new_uid()},
                 kind="agent" if request else "quick" if fast else screen.KIND if no_screen else "full")
+    # For the retro: the Akasha that started the task, and its kind at the start (a quick task can become a full one)
+    task.stats["akasha"] = {"started": VERSION, "as": task.kind}
     task.branch = team.branch_prefix + task.id
     task.records_name = task.id
     task.notes = step_notes.parts(task.kind)          # each step of the work ends with its part of notes.md
@@ -592,9 +624,9 @@ def brief(root: Path, task_id: str) -> str:
     stops = "" if task.status in ("merged", "closed", "landing") else gate(task)
     if stops:
         lines.append(f"stops: {stops}")
-    failed = [name for name, status in (task.checks.get("status") or {}).items() if status == "FAIL"]
+    failed = failed_line(task)
     if failed:
-        lines.append(f"failed checks: {', '.join(failed)} (run `akasha check {task.id}` for the text)")
+        lines.append(failed)
     if task.status not in ("merged", "closed", "landing", "preview") and not stops:
         said = _steps_line(task).strip()
         if said:
@@ -791,7 +823,7 @@ def self_review(root: Path, task_id: str, verdict: str) -> Task:
                          "--verdict. A review of the agent engine itself does not count here")
     task = load(root, task_id)
     if review.result_needed(task) and review.passed(task) and task.checks.get("commit") == work.head(
-            Path(task.workcopy)) and not work.dirty(Path(task.workcopy)):
+            Path(task.workcopy)) and not work.dirty(Path(task.workcopy)) and not refuted(task):
         # The plan passed and the checks passed on this work: the review is of the result
         sha = review.result_digest(task)
         if task.result.get("source") == "reviewer" and task.result.get("sha") == sha:
@@ -799,6 +831,11 @@ def self_review(root: Path, task_id: str, verdict: str) -> Task:
         review.note_result(root, task, verdict, sha, "self")
         review.keep_result(task, "The agent engine reviewed the result itself: it has no reviewer agent.")
         return task
+    if review.result_needed(task) and review.passed(task):
+        # The plan passed, and the checks did not pass on the work as it is: a verdict now would be one of the
+        # result, written over the review of the plan
+        raise ValueError(f"the plan of task {task.id} passed its review already. The review of the result comes "
+                         f"after the checks pass on the work as it is: run `akasha check {task.id}`")
     sha = review.subject_digest(task)
     if not sha:
         raise ValueError(f"write {record(task, quick.IMPACT)} first" if quick.is_quick(task) else
@@ -824,8 +861,13 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     tree = Path(task.workcopy)
     work.add_all(tree)                   # some checks list the files with git ls-files: new files must be in the index
     if not only and records_only(task, team):
-        notes = save_records(root, team, task)
+        try:
+            notes = save_records(root, team, task)
+        except RuntimeError as error:
+            return checks.Result({UNCHANGED: "FAIL"}, {UNCHANGED: str(error)}), []
         return checks.Result(dict(task.checks.get("status") or {}), {}), notes
+    # What the checks read: the head, and the files of the index. The commit after them holds these, or none is made
+    started, checked = ("", "") if only else (work.head(tree), work.tree_id(tree))
     before = set(work.untracked(tree))
     # The changes of the task only: after a merge of the default branch, its newer files are not changes of the task
     base = repo.git(tree, "merge-base", "HEAD", f"origin/{repo.default_branch(root)}").stdout.strip() or task.base
@@ -897,9 +939,23 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
         work.exclude_files(root, made)
         notes.append(f"note — the checks made files that git does not ignore: {', '.join(made[:5])}. Akasha keeps "
                      "them out of the commits on this computer. Add their pattern to .gitignore in this task")
+    gone = "" if only else moved_on(root, task)
+    if gone:
+        # The checks ran for minutes, and the task is not what this command read: nothing of this run goes into it
+        return checks.Result({GATE: "FAIL"}, {GATE: f"{gone} while the checks ran. Akasha made no commit, and kept "
+                                                    "nothing of this run. `akasha status` tells where the task is"}), []
+    commit = ""
+    if checks.passed(result.status) and not only:
+        commit, stops = _keep(root, team, task, tree, started, checked)
+        result.status.update({name: "FAIL" for name in stops})
+        result.details.update(stops)
     failed = [name for name, status in result.status.items() if status == "FAIL"]
     if failed:
         task.failures += 1
+        if not only:                                  # the last full run: a status shows it
+            task.stats[LAST] = {"at": time.strftime("%m-%d %H:%M"), "failed": failed}
+            if _refutes(task, tree, checked, failed):
+                task.checks = {**task.checks, REFUTED: failed}
         counts = task.stats.setdefault("check_failures", {})
         for name in failed:
             counts[name] = counts.get(name, 0) + 1
@@ -909,21 +965,17 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
                          "what to change. When you cannot repair it, tell the person in simple words what blocks the "
                          "task. An administrator takes only what is theirs: when the check itself is broken for each "
                          f"task, `akasha help {task.id} \"<which check, and how it fails>\"`")
-    elif checks.passed(result.status) and not only:
-        # No run of the CI for this push: the server asks for the review of the result, which comes after it, and
-        # the merge reads only the run of the landing. The push of the landing starts that run (land._hand_over)
-        if not work.commit(tree, f"{task.title} [skip ci]") and not work.skips_ci(tree) \
-                and not work.published(tree, task.branch, default=repo.default_branch(root)):
-            # Nothing to commit, and the head carries no skip mark and is new for the branch of the task on the
-            # server: a merge of the default branch, by the landing or by a person after a conflict. Its push would
-            # start a run of the CI before the landing. (The first commit of a task is on the default branch.)
-            work.commit(tree, f"{task.title} [skip ci]", allow_empty=True)
+    elif commit:
         task.failures = 0
+        task.stats.pop(LAST, None)
         found = {} if core.exempt(team, me) else {**core.changed(team, tree, base), **sheets.changed(team, tree, base)}
         ruled = checks.computer_rules(team)
-        task.checks = {"status": result.status, "commit": work.head(tree), "at": time.strftime("%Y-%m-%d %H:%M"),
+        task.checks = {"status": result.status, "commit": commit, "at": time.strftime("%Y-%m-%d %H:%M"),
                        **({"core": found} if found else {}), **({"first_area": first} if first else {}),
                        **({"computer": ruled} if ruled else {})}
+        # Before the push: the save takes what the other commands wrote while the checks ran (the notes of a step,
+        # a verdict), and it stops for a task that took the name. The pull request gets the state of now
+        save(root, task)
         if found:
             notes.append(f"core — the task changes {', '.join(found)}: existing lines of code that other areas use, "
                          "or the map of the product. The landing waits for an approval of an administrator, and "
@@ -944,6 +996,102 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
         usage.note_event(root, task, "check", verdict="FAIL" if failed else "PASS" if checks.passed(result.status)
                          else "NONE")
     return result, notes
+
+
+def refuted(task: Task) -> bool:
+    """True when the checks ran again on the files of their last pass, and failed: that pass does not count any more,
+    for the landing, for a save of the records alone, and for the review of the result. Only a full run that passes
+    takes the mark away: a later run that fails on other files does not, and one check alone (--only) does not."""
+    return bool(task.checks.get(REFUTED))
+
+
+def _refutes(task: Task, tree: Path, checked: str, failed: list[str]) -> bool:
+    """True when a full run that failed read the files of the last pass, the free records apart. A run in which only
+    a file changed meanwhile (the check `unchanged`) tells nothing of the code. When git cannot compare the two, the
+    pass does not count."""
+    passed = str(task.checks.get("commit") or "")
+    if not passed or not checks.passed(task.checks.get("status") or {}) or all(name == UNCHANGED for name in failed):
+        return False
+    moved = repo.git(tree, "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", "-z", passed, checked)
+    if moved.returncode:
+        return True
+    free = _free(task)
+    return all(path in free for path in moved.stdout.split("\0") if path)
+
+
+def failed_line(task: Task) -> str:
+    """The line of a status about the last full run of the checks when it failed, or ""."""
+    last = task.stats.get(LAST) or {}
+    if not last.get("failed") or task.status in ("merged", "closed"):
+        return ""
+    passed = str(task.checks.get("commit") or "")
+    pass_now = (f"it ran on the code of the pass of the commit {passed[:7]}, so that pass does not count any more"
+                if refuted(task) else f"the last pass is of the commit {passed[:7]}" if passed else
+                "no run passed yet")
+    return (f"failed checks: {', '.join(last['failed'])} (the last run, {last.get('at', '?')}; {pass_now}). "
+            f"Run `akasha check {task.id}` for the text")
+
+
+def _free(task: Task) -> set[str]:
+    """The paths of the records of the task that no check reads (FREE_RECORDS)."""
+    names = FREE_RECORDS + ((quick.IMPACT, PREVIEW) if quick.is_quick(task) else ())
+    return {f"{folder}/{name}" for folder in own_records(task) for name in names}
+
+
+def _late(team: Team, task: Task, tree: Path, moved: list[str],
+          when: str = "while the checks ran") -> dict[str, str]:
+    """What stops a commit with the free records `moved`, which no check of this run read: check -> why. A session
+    wrote them while the checks ran, or after they passed (`when`). A secret in them fails as in each changed file:
+    Akasha reads them as the index holds them, which is what the commit takes. A check that only the computers run
+    and that names such a record in its only_when did not read it, and the server does not run it for Akasha."""
+    stops = {}
+    if "secrets" in team.required_checks:
+        status, detail = checks.secrets_status(tree, moved, index=True)
+        if status == "FAIL":
+            stops["secrets"] = detail
+    reads = [name for name in team.computer_checks if name in team.checks and team.checks[name].only_when
+             and checks.needed(team.checks[name], moved, team.run_all_when)]
+    if reads:
+        stops[UNCHANGED] = (f"{', '.join(moved[:5])} changed {when}, and the check {', '.join(reads)} reads such a "
+                            f"file. Akasha made no commit. Run `akasha check {task.id}` again")
+    return stops
+
+
+def _keep(root: Path, team: Team, task: Task, tree: Path, started: str, checked: str) -> tuple[str, dict[str, str]]:
+    """After each check passed: commit the files that the checks read, and return the commit, or "" and what stops
+    it (check -> why). The checks read the head `started` and the files `checked` (work.tree_id). A file that
+    changed while they ran passed no check: then Akasha makes no commit, and the checks run again. A free record
+    is the work of a session, for example summary.md that a worker writes while a long check runs: it goes into the
+    commit. A file that changes back to what it was leaves no trace here: a session changes no file while the
+    checks run."""
+    message = f"{task.title} [skip ci]"
+    try:
+        work.add_all(tree)
+        now = work.tree_id(tree)
+        moved = repo.names(tree, "diff", "--name-only", "--no-renames", checked, now)
+        other = [path for path in moved if path not in _free(task)]
+        if other:
+            return "", {UNCHANGED: (
+                f"{', '.join(other[:5])} changed while the checks ran: no check read these files as they are now. "
+                f"Akasha made no commit. Run `akasha check {task.id}` again, and change no file while it runs. A "
+                "check that writes a file that git tracks, for example a formatter that repairs, fails here each "
+                "time: make it only report")}
+        stops = _late(team, task, tree, moved) if moved else {}
+        if stops:
+            return "", stops
+        # No run of the CI for this push: the server asks for the review of the result, which comes after it, and
+        # the merge reads only the run of the landing. The push of the landing starts that run (land._hand_over)
+        commit = work.commit_index(tree, message, now, started)
+        if commit == started and not work.skips_ci(tree) \
+                and not work.published(tree, task.branch, default=repo.default_branch(root)):
+            # Nothing to commit, and the head carries no skip mark and is new for the branch of the task on the
+            # server: a merge of the default branch, by the landing or by a person after a conflict. Its push would
+            # start a run of the CI before the landing. (The first commit of a task is on the default branch.)
+            commit = work.commit_index(tree, message, now, started, allow_empty=True)
+    except RuntimeError as error:
+        return "", {UNCHANGED: f"{error}. Akasha recorded no pass and pushed nothing. Run `akasha check {task.id}` "
+                               "again"}
+    return commit, {}
 
 
 def _brought(task: Task, tree: Path) -> list[str]:
@@ -988,9 +1136,27 @@ def save_records(root: Path, team: Team, task: Task, push: bool = True) -> list[
     """Commit the records of the task that changed since the checks passed (records_only), and keep the commit as
     the one that the checks passed on. The commit starts no run of the CI: the push of the landing runs it. The
     landing pushes itself (`push` False). Return the notes for the one who ran the command."""
-    tree = Path(task.workcopy)
-    work.commit(tree, f"akasha: records of {task.title} [skip ci]")
-    task.checks = {**task.checks, "commit": work.head(tree), "at": time.strftime("%Y-%m-%d %H:%M")}
+    tree, passed = Path(task.workcopy), str(task.checks.get("commit") or "")
+    work.add_all(tree)
+    now, started = work.tree_id(tree), work.head(tree)
+    # Once more on the files that the commit takes: a file of the product can have changed since records_only read
+    # the work copy, and a commit with it would carry the pass of the checks
+    moved = repo.names(tree, "diff", "--name-only", "--no-renames", passed, now)
+    other = [path for path in moved if path not in _free(task)]
+    if other:
+        raise RuntimeError(f"{', '.join(other[:5])} changed after the checks passed, so Akasha did not save the "
+                           f"records alone. Run `akasha check {task.id}` again")
+    # A record can have come since records_only read the work copy: the same questions as for a record that came
+    # while the checks ran
+    stops = _late(team, task, tree, moved, "after the checks passed")
+    if "secrets" in stops:
+        raise RuntimeError(f"a record of the task holds a secret ({stops['secrets']}). Remove it, then run `akasha "
+                           f"check {task.id}` again")
+    if stops:
+        raise RuntimeError(stops[UNCHANGED])
+    commit = work.commit_index(tree, f"akasha: records of {task.title} [skip ci]", now, started)
+    task.checks = {**task.checks, "commit": commit, "at": time.strftime("%Y-%m-%d %H:%M")}
+    save(root, task)                                  # before the push: see `check`
     notes = ["note — only the records of the task changed since the checks passed: Akasha saved them, and ran "
              "no check again"]
     if push and board.available(root) and task.number and not taken(root, task):
@@ -1005,17 +1171,18 @@ def save_records(root: Path, team: Team, task: Task, push: bool = True) -> list[
 
 def _only_records(task: Task, tree: Path) -> bool:
     """True when the checks passed on a commit of the task, and the work copy differs from that commit only in the
-    records of the task."""
+    records of the task that no check reads (FREE_RECORDS). A plan or a preview that changed is an input of the
+    checks: they run again."""
     passed = str(task.checks.get("commit") or "")
     if not passed or not checks.passed(task.checks.get("status") or {}) or \
-            repo.git(tree, "cat-file", "-e", f"{passed}^{{commit}}").returncode:
+            repo.git(tree, "cat-file", "-e", f"{passed}^{{commit}}").returncode or refuted(task):
         return False
     try:
         moved = checks.changed_files(tree, passed)
     except RuntimeError:
         return False
-    own = own_records(task)
-    return bool(moved) and all(not task_outside(path, own) for path in moved)
+    free = _free(task)
+    return bool(moved) and all(path in free for path in moved)
 
 
 def touch(root: Path, tasks: list[Task], session: str, paths: Iterable[Path] = (), line: str = "") -> None:
@@ -1170,6 +1337,7 @@ def drop(root: Path, task: Task, force: bool = False, server: str = "") -> str:
     problem = work.remove(root, tree, task.branch, force=force or bool(server)) if task.workcopy else ""
     if not problem:
         forget(root, task.id, task.number)
+        released(task)                                # a landing that follows the deployment saves the task again
         pr.forget(root, task)
         told.forget(root, task.id)
         review.forget(root, task.id)

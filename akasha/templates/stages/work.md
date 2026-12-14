@@ -53,7 +53,8 @@ marks of the preview into the product.
 
 Run `<Akasha command> check <task>` and repair each failure as its message tells. Never make a check weaker to pass
 it. A check can run for minutes, and the shell can move it to the background: wait until it ends. While it runs,
-write or change no file in the work copy. Akasha keeps a new file that appears during the check out of each commit
+write or change no file in the work copy. When a file changed during the check, Akasha makes no commit (the check
+`unchanged` fails): run the check again. Akasha keeps a new file that appears during the check out of each commit
 on this computer, as a file that the check made. When the change needs a file that no step names, or the plan must
 change in another way, stop and return that: the plan needs its review again, and the main session decides. To add
 a test never needs a new step.

@@ -156,7 +156,7 @@ one looks only at what the change makes new, so a team turns a rule on in a repo
 
 | Check | It fails when |
 |:--|:--|
-| `proof` | A rule or a value of the preview has no test with its mark (`akasha: rule=<key>`, `akasha: value=<key>` in a comment of a test file) |
+| `proof` | A rule or value lacks its mark (`akasha: rule=<key>` or `akasha: value=<key>`) in a test file, or a key repeats within the rules table or within the values table. Put the mark in a test comment. Akasha recognizes files under `test/`, `tests/` and `__tests__/`. Elsewhere it looks for `test`, `tests`, `spec` or `specs` as a word in the filename before the final extension, as in `order_test.go`, `OrderTest.java`, `OrderTests.cs` and `order.spec.ts`. It skips `latest.py` outside those folders. |
 | `scope` | The plan has no steps, a rule of the preview is in no step, or the task changes a file of code that no step names. A test, the sheet of an area, and the records need no step. A rule is its key in `- rules:`, with a comma between two keys: when a rule has no step, the check names each piece of those lines that it did not read as a key (`csv-filter;`). Akasha asks the first two before the review of the plan too (see "The notes between the steps") |
 | `map` | See "The map of the product" |
 | `rules` | A new line matches the pattern of a rule of the team itself, or the change brings a file into the state that such a rule names (`[rules.<name>]`). A team without such rules has no check `rules` |
@@ -191,11 +191,19 @@ the build. A machine examined what a machine can see; the reviewer judges the re
 - The agent engine writes `plan.md`, and asks the akasha-reviewer agent for a review, with the plan digest from
   `akasha status`. This AI reads the preview, the plan, the code, and the rules of the team (`[guides]`). It judges
   four written items, one row each with its evidence, and ends its answer with `AKASHA-REVIEW: <task> <digest> PASS`
-  or `CHANGES`.
+  or `CHANGES`. If a PASS or N/A row has no evidence, or only a placeholder such as a dash, Akasha records
+  CHANGES. The reason names the item and distinguishes missing evidence from a missing verdict. The server and
+  the watch also check the evidence in reviewer tables written by Akasha 2.3 or later. Older plan and quick
+  reviews still count when their inputs match. A self-review has no table.
 - After the checks passed, the agent engine asks the akasha-reviewer agent in a new context for the review of the
   result. It reads the change itself against the preview and the plan, judges five items, and ends with the same
-  mark. Its digest is of the lines that the change adds and removes: a change of the code after a pass needs a new
-  review, and a merge of the default branch that only moves those lines does not.
+  mark. The result digest covers the lines added and removed, the new content of changed binary files, and the
+  inputs to the plan review listed below. Changing any of these requires a new review. A merge of the default
+  branch that only moves those lines preserves the digest.
+  If the checks fail on the same work in a full rerun, Akasha waits for a full run to pass before it requests or
+  records another result review. Running a single check with `--only` leaves the previous decision in place.
+  A task that changes `[team] version` from below 2.3 to 2.3 or later, or back, uses the 2.2 digest so the older
+  Akasha can read it. That digest covers the changed lines and the names of binary files that changed.
 - The hook at the end of a subagent (`SubagentStop`) reads the mark and records it for that version. In Claude Code
   only the akasha-reviewer agent counts: a mark in the answer of another subagent does nothing.
 - An answer of the akasha-reviewer agent that records nothing (no mark, or a mark for another version) while a task
@@ -208,14 +216,14 @@ the build. A machine examined what a machine can see; the reviewer judges the re
 - A PASS mark counts only when each item has a row that is PASS, or N/A where it may be. Else Akasha records CHANGES
   and the next step tells why. The whole answer goes into `review.md` (the plan) or `result.md` (the result) in the
   records, and the pull request shows the verdict, so each change keeps why it passed.
-- A review of a plan after a repair does not judge each item again. Akasha keeps the rows of the last review of the
-  reviewer and the plan that it read. `akasha status <task> --review` names the items that did not pass and shows the
+- After a repair, the reviewer agent can reuse earlier judgments on the plan. Akasha keeps the last reviewer's
+  rows and the plan it read. `akasha status <task> --review` names the items to judge again and shows the
   change of `plan.md` since then. The reviewer judges those items again, and each item whose part of the plan changed,
-  and answers `KEPT` for each other item; any doubt means that it judges the item again. Akasha replaces a KEPT row
-  with the row of the last review only when that row was PASS or N/A, else the PASS mark does not count. A review of
-  a result and of a quick task keeps nothing.
-- The verdict of a plan holds one digest of each file that the review read: `plan.md`, with `preview.html` (a full
-  task) or `request.md` (an agent task). A change of one of them needs a new review, also a typo.
+  and answers `KEPT` for each other item. When in doubt, it judges the item again. To count toward a pass, a
+  KEPT row must come from a PASS or N/A with evidence in the last review. The team reviewer command, result
+  reviews and quick reviews require a fresh verdict for every item.
+- The plan review digest covers `plan.md` alone for a task without a screen. It also covers `preview.html` for a
+  full task or `request.md` for an agent task. Even a typo in one of these inputs requires a new review.
 - A new public name that the repository has already needs an answer (the check `consistency` of `akasha check`
   and of the server): the same body under another name (Python), the same name in another file of the same area,
   or the same name as code that other areas use. The AI uses the existing code, or adds one row to the table
@@ -548,6 +556,25 @@ and runs the required checks of `[checks]` in the work copy. When each check pas
 and pushes it. A file that a check makes, for example `__pycache__`, never goes into a commit: Akasha tells the agent
 engine to add its pattern to `.gitignore`.
 
+The commit holds exactly the files that the checks read. Akasha notes the files of the index before the first check
+and compares them after the last one. When a file changed meanwhile, the check `unchanged` fails, and Akasha makes no
+commit and records no pass: an edit during the checks, another session in the same work copy, or a check that writes
+a file that git tracks (a formatter that repairs: let it only report). The records that no check reads may come
+meanwhile, for example `summary.md` or the answer of a review: Akasha reads them for secrets before the commit.
+`plan.md`, the preview, and the request are no such records, because checks read them. The commit takes the index
+alone, so a file that changes after the comparison stays out of it. A hook of git that changes the files at the
+commit fails the check too, and Akasha pushes nothing.
+
+When the checks run again on the same code and fail, the pass before it does not count any more: `akasha status`
+names the failed checks of the last run, the landing stops, and the review of the result waits, until the checks pass
+again. A failed run on an edit that is gone again takes no pass away.
+
+A command that runs for minutes (`akasha check`, `akasha land`) writes only what it changed into the state of the
+task. What another command saved meanwhile stays: the notes of a step, a verdict, the time of the session. A save
+holds the file of the task from its read to its write, so two saves at the same moment lose nothing. When the task
+ended meanwhile, or another session took it, or it went to another step, the checks record nothing, and a landing
+that waits stops. A task that another command removed does not come back with a late save.
+
 The same rules run on GitHub: the check of Akasha (`.github/workflows/akasha.yml`) runs `[checks]` with the rules of
 the default branch, and the CI of the team runs its own checks (`[ci] required`). They run once for each task, at the
 landing. Each commit of a task before the landing carries `[skip ci]`: the preview, the checked code, and the records.
@@ -583,7 +610,7 @@ makes an empty one for it:
 | The work copy changed during the landing | Stops with BLOCKED: the change needs its checks first |
 | The task changes existing lines of the core, and no administrator approved it | Stops with BLOCKED, and asks the administrators on the pull request once for each version of the work. The AI tells the person and lands again later |
 | A rule of the repository on GitHub asks for a review | Stops with BLOCKED at the end of the wait: Akasha asks for no review, except the approval of a core change, so an administrator removes the rule |
-| Everything passed | Merges the pull request as one squash commit, with the summary as its body |
+| Everything passed | Asks GitHub to merge the pull request as one squash commit, with the summary as its body. The task ends only when the pull request says that it is merged: until then Akasha deletes no branch and no work copy, sends no second request, brings no branch up to date, and says WAITING at the end of the wait with what it sees (a merge queue, or a GitHub that merges a moment later). Another head, a conflict, a draft, a failed check, or a change of the work copy ends that wait, and the landing judges the pull request anew. When no queue holds the pull request and it stays open, `akasha check <task>` and a new landing ask GitHub again |
 | `[deploy] workflow` is set | After the merge, waits for the deployment and says DEPLOYED, DEPLOY_FAILED, or DEPLOYING, or VERIFY_FAILED with `verify` (next row) |
 | `[deploy] verify` is set, and the deployment passed | Runs the command at the top of the main checkout. It passes: DEPLOYED. It fails: VERIFY_FAILED, and the AI asks an administrator and offers to undo the change |
 

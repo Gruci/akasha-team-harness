@@ -12,14 +12,14 @@ plan names real, what else does the change reach, does it use the code that exis
 The result: after the checks passed, the same agent in a new context reads the preview, the plan, and the change
 itself, and judges what a machine cannot see: is each rule built as the person approved it, with a test that proves
 it; is the new code in the area that keeps that work; is no second code there for the same work. Its mark holds the
-digest of the change, so a change of the code after a pass needs a new review. The result of a task is what merges,
-so this review is the one that the server asks for (evidence.py).
+digest of the change and of what the review of the plan read. A change to either needs a new review of the result.
+The server and the watch compare it with the records of the task (evidence.py).
 
 A quick task has no plan: the reviewer reviews its change with impact.md, and the mark holds the digest of the change
 (quick.py). That is its only review.
 
 The reviewer judges each item of a fixed list (the akasha-reviewer agent names them, ITEMS here), one row each:
-`| R1 | PASS | <evidence> |`. A PASS mark counts only when each item is PASS, or N/A where an item may be N/A. Else
+`| R1 | PASS | <evidence> |`. Each PASS or allowed N/A in a new answer needs evidence. Without it, or without a row,
 Akasha records CHANGES with the reason, so that a mark alone never passes. The answer of the reviewer goes into
 review.md (the plan) or result.md (the result) in the records: each change keeps why it passed.
 
@@ -39,7 +39,7 @@ import re
 import time
 from pathlib import Path
 
-from akasha import forms, quick, usage
+from akasha import config, forms, quick, usage, version
 from collections.abc import Callable, Iterable
 
 from akasha.task import PLAN, PREVIEW, Task, digest, digest_of, load, own_records, record, save
@@ -56,15 +56,18 @@ ITEMS = {"plan": ("R1", "R2", "R3", "R4"), "quick": ("Q1", "Q2", "Q3"), "result"
 # has no second code for the same work
 MAY_BE_NA = ("R3", "R4", "V4")
 ROW = re.compile(r"^\s*\|\s*([RQV][0-9]+)\b[^|\n]*\|\s*(PASS|FAIL|N/A|KEPT)\s*\|([^\n]*)$", re.I | re.M)
+_BARE = re.compile(r"[\s\-–—.·/]*|n/?a", re.I)
 KEEPS = ("PASS", "N/A")       # the verdicts of the last review that a KEPT row may keep
 # What the review of the plan reads, by the kind of the task. One digest holds all of it: a preview that the person
 # approved again needs a new review, as a plan that changed does. A quick task has its change
 INPUTS = {"full": (PLAN, PREVIEW), "no-screen": (PLAN,), "agent": (PLAN, "request.md")}
 # The kinds of task whose result is reviewed after the build. A quick task has the review of its change
 RESULT_KINDS = ("full", "no-screen", "agent")
+BOUND_FROM = (2, 3)              # the first version that binds the result to the inputs of its review
 # The first line of review.md: the round, the verdict, the digest of what the review read, and who reviewed
 FIRST = re.compile(r"^Round (\d+) · (PASS|CHANGES) · digest `([0-9a-f]{12})`(?: · ([\w-]+))?[ \t\r]*$", re.M)
 ANSWER = "## The answer of the reviewer"
+TABLE_FORMAT = "<!-- akasha-review-table: 2 -->"  # the first tables that require evidence for each PASS and N/A
 
 
 def items(task: Task) -> tuple[str, ...]:
@@ -97,16 +100,34 @@ def _last(task: Task) -> dict:
     return task.review.get("rows") or {}
 
 
-def carry(task: Task, found: dict[str, tuple[str, str]]) -> dict[str, dict]:
+def _bare(row: dict) -> bool:
+    """A placeholder or an empty cell gives no evidence for a PASS or N/A."""
+    evidence = re.sub(r"\s*\(kept from round \d+\)$", "", str(row.get("evidence") or "").strip())
+    return bool(_BARE.fullmatch(evidence.strip()))
+
+
+def carry(task: Task, found: dict[str, tuple[str, str]], *, keep: bool = True) -> dict[str, dict]:
     """The rows of this answer, each KEPT row replaced by the row of the last review when that row was PASS or N/A.
     A KEPT row without such a row stays KEPT, and problem() refuses it."""
-    last, rounds = _last(task), int(task.review.get("rounds", 0)) + 1
+    last = _last(task) if keep else {}
+    rounds = int(task.review.get("rounds", 0)) + 1
     rows = {}
     for item, (verdict, evidence) in found.items():
+        if item not in items(task):
+            continue
         before = last.get(item) or {}
         rows[item] = (dict(before) if verdict == "KEPT" and before.get("verdict") in KEEPS else
                       {"verdict": verdict, "evidence": evidence, "round": rounds})
     return rows
+
+
+def check_again(task: Task) -> str:
+    """Why a result review must wait after a failed rerun of the checks, or ""."""
+    from akasha import flow
+    if flow.refuted(task):
+        return (f"The checks ran again on the same work and failed. Run `akasha check {task.id}` and wait for "
+                "the checks to pass before reviewing the result.")
+    return ""
 
 
 def brief(task: Task) -> str:
@@ -115,15 +136,17 @@ def brief(task: Task) -> str:
     wanted = items(task)
     if quick.is_quick(task):
         return f"A quick task: judge each item, {', '.join(wanted)}."
-    if result_needed(task) and passed(task) and task.checks.get("commit") and result_digest(task):
-        now = result_digest(task)
-        if result_passed(task):
-            return f"Round {task.result.get('rounds', 1)} passed this result (digest {now}): it needs no new review."
-        return (f"The review of the result: the plan passed, and the checks passed on the build. Read the change "
-                f"itself, and judge each item, {', '.join(ITEMS['result'])}. Result digest {now}."
-                + (f" The last review of the result gave {task.result.get('verdict')}"
-                   + (f" ({task.result['problem']})" if task.result.get("problem") else "")
-                   + ": judge each item again." if task.result else ""))
+    if result_needed(task) and passed(task) and task.checks.get("commit"):
+        if why := check_again(task):
+            return why
+        if now := result_digest(task):
+            if result_passed(task):
+                return f"Round {task.result.get('rounds', 1)} passed this result (digest {now}): it needs no new review."
+            return (f"The review of the result: the plan passed, and the checks passed on the build. Read the change "
+                    f"itself, and judge each item, {', '.join(ITEMS['result'])}. Result digest {now}."
+                    + (f" The last review of the result gave {task.result.get('verdict')}"
+                       + (f" ({task.result['problem']})" if task.result.get("problem") else "")
+                       + ": judge each item again." if task.result else ""))
     last = _last(task)
     if not last:
         return f"No earlier review of the akasha-reviewer agent to build on: judge each item, {', '.join(wanted)}."
@@ -132,7 +155,7 @@ def brief(task: Task) -> str:
         return f"Round {rounds} passed this version of the plan: it needs no new review."
     read, now = task.review.get("inputs") or {}, inputs(task)
     moved = [name for name in now if name != PLAN and read.get(name) != now[name]]
-    keep = [item for item in wanted if (last.get(item) or {}).get("verdict") in KEEPS]
+    keep = [item for item in wanted if (last.get(item) or {}).get("verdict") in KEEPS and not _bare(last[item])]
     again = [item for item in wanted if item not in keep]
     change = "".join(difflib.unified_diff(before.splitlines(True), _plan_text(task).splitlines(True),
                                           f"plan.md (round {rounds})", "plan.md (now)"))
@@ -163,6 +186,15 @@ def problem_of(wanted: Iterable[str], found: dict[str, str]) -> str:
         ([f"{', '.join(absent)} cannot be N/A"] if absent else []) + \
         ([f"{', '.join(kept)} cannot be kept: not PASS in the last review of the reviewer"] if kept else [])
     return "; ".join(reasons)
+
+
+def answer_problem(wanted: tuple[str, ...], rows: dict[str, dict]) -> str:
+    """Check a new PASS after resolving KEPT rows. The server still reads verdicts from older records as they are."""
+    why = problem_of(wanted, {item: row["verdict"] for item, row in rows.items()})
+    bare = [item for item in wanted if rows.get(item, {}).get("verdict") in KEEPS and _bare(rows[item])]
+    if bare:
+        return (why + "; " if why else "") + f"{', '.join(bare)} passed without evidence"
+    return why
 
 
 def told(task: Task) -> str:
@@ -212,26 +244,70 @@ def subject_digest(task: Task) -> str:
 
 
 def change_text(tree: Path, start: str, own: Iterable[str], end: str = "") -> str:
-    """The lines that a change adds and removes since `start`, file by file, without the records of the task (the
-    folders `own`): of the work copy, or up to the commit `end`. Only those lines count, not where they are and not
-    what is around them: a merge of the default branch that moves a line of the task, or changes another part of
-    the same file, changes nothing of this text. So a result that passed its review still holds after the landing
-    brings the task up to date."""
+    """The lines that a change adds and removes and the new content of each binary file, outside the task records.
+    A merge of the default branch that moves a line or changes its surroundings keeps the same result."""
     from akasha.repo import git
     from akasha.task import each
     shown = git(tree, "-c", "core.quotePath=false", "-c", "diff.algorithm=myers", "diff", "--no-renames",
-                "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--src-prefix=a/", "--dst-prefix=b/",
-                start, *([end] if end else []), "--", ".",
-                *(f":(exclude){folder.rstrip('/')}/**" for folder in each(own)))
-    kept = [line for line in shown.stdout.replace("\r\n", "\n").splitlines()
-            if line.startswith(("+", "-")) or line.startswith("Binary files ")]
+                "--no-color", "--no-ext-diff", "--no-textconv", "--full-index", "-U0", "--src-prefix=a/",
+                "--dst-prefix=b/", start, *([end] if end else []), "--", ".",
+                *(f":(exclude){folder.rstrip('/')}/**" for folder in each(own)), env={"LC_ALL": "C"})
+    if shown.returncode:
+        raise RuntimeError(f"git diff failed in {tree}: {shown.stderr.strip()[:300]}")
+    # --full-index gives the blob id even for an unstaged change. Read it from the very same diff as the paths.
+    kept = []
+    blob = ""
+    deleted = False
+    for line in shown.stdout.replace("\r\n", "\n").split("\n"):
+        if line.startswith("diff --git "):
+            blob, deleted = "", False
+        elif line.startswith("deleted file mode "):
+            deleted = True
+        elif line.startswith("index "):
+            found = re.fullmatch(r"index [0-9a-f]+\.\.([0-9a-f]{40}|[0-9a-f]{64})(?: [0-7]+)?", line)
+            blob = found[1] if found else ""
+        elif line.startswith("Binary files "):
+            if not blob or (not blob.strip("0")) != deleted:
+                raise RuntimeError(f"git diff did not give the content of a binary file in {tree}: {line}")
+            kept.extend((line, "binary gone" if deleted else f"binary {blob}"))
+        elif line.startswith(("+", "-")):
+            kept.append(line)
     return "\n".join(kept)
 
 
-def change_digest(tree: Path, start: str, own: Iterable[str], end: str = "") -> str:
-    """The digest of the result of a task: of the lines that its change adds and removes. "" for no change."""
+def _transition(tree: Path, start: str, end: str) -> bool:
+    """Only a task that actually moves the team across 2.3, up or down, needs the format the older side knows.
+    Compare the two ends of this change. A task that merely started on an older default branch is no transition."""
+    try:
+        before = config.parse(config.shown(tree, start) or "").version
+        after = (config.parse(config.shown(tree, end) or "") if end else config.load(tree)).version
+    except (config.ConfigError, OSError, UnicodeError):
+        return False
+    if not before or not after:
+        return False
+    return (version.number(before)[:2] < BOUND_FROM) != (version.number(after)[:2] < BOUND_FROM)
+
+
+def bound(change: str, read: dict[str, str]) -> str:
+    """Hold the result to the plan and what it answers. A change alone or incomplete records give no verdict."""
+    subject = combined(read)
+    return hashlib.sha256(f"{change}\n{subject}".encode()).hexdigest()[:12] if change and subject else ""
+
+
+def change_digest(tree: Path, start: str, own: Iterable[str], end: str = "", *,
+                  read: dict[str, str] | None = None) -> str:
+    """The digest of a change, bound to the review inputs when computing a result. "" for no change."""
+    if read is not None and (not read or not all(read.values())):
+        return ""
     text = change_text(tree, start, own, end)
-    return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()[:12] if text else ""
+    if not text:
+        return ""
+    if read is not None and any(f"+++ b/{name}\n" in text for name in config.PLACES) and _transition(tree, start, end):
+        # A 2.2 computer writes the upgrade. A 2.2 server reads the downgrade. Both know only the original lines.
+        text = "\n".join(line for line in text.splitlines() if not line.startswith("binary "))
+        read = None
+    change = hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()[:12]
+    return bound(change, read) if read is not None else change
 
 
 def result_needed(task: Task) -> bool:
@@ -244,7 +320,7 @@ def result_digest(task: Task) -> str:
     if not task.workcopy or not result_needed(task):
         return ""
     tree = Path(task.workcopy)
-    return change_digest(tree, quick.base(tree), own_records(task))
+    return change_digest(tree, quick.base(tree), own_records(task), read=inputs(task))
 
 
 def result_passed(task: Task) -> bool:
@@ -286,7 +362,7 @@ def keep_result(task: Task, text: str) -> None:
     source = str(said.get("source") or "reviewer")
     path.write_text(f"# Review of the result of {task.id}\n\nRound {said.get('rounds', 1)} · {said.get('verdict')} · "
                     f"digest `{said.get('sha')}` · {source}\n\n"
-                    + ("## The items\n\n" + "\n".join(table) + "\n\n" if rows or source != "self" else "")
+                    + (f"## The items\n\n{TABLE_FORMAT}\n\n" + "\n".join(table) + "\n\n" if rows or source != "self" else "")
                     + f"{ANSWER}\n\n{text.strip()}\n", encoding="utf-8")
 
 
@@ -296,8 +372,7 @@ def take_result(root: Path, task: Task, verdict: str, sha: str, source: str, tex
     answered = answer_rows(text)
     rows = {item: {"verdict": said, "evidence": evidence} for item, (said, evidence) in answered.items()
             if item in ITEMS["result"]}
-    found = {item: row["verdict"] for item, row in rows.items()}
-    why = problem_of(ITEMS["result"], found) if verdict == "PASS" else ""
+    why = answer_problem(ITEMS["result"], rows) if verdict == "PASS" else ""
     note_result(root, task, "CHANGES" if why else verdict, sha, source, rows, why)
     keep_result(task, text)
     return (f"the reviewer gave {task.result['verdict']} to the result of {task.id}"
@@ -311,8 +386,22 @@ def parse(text: str) -> dict:
     found = FIRST.search(text or "")
     if not found:
         return {}
-    return {"round": int(found.group(1)), "verdict": found.group(2), "digest": found.group(3),
-            "source": found.group(4) or "reviewer", "rows": verdicts((text or "").split(ANSWER)[0])}
+    table = text.split(ANSWER, 1)[0]
+    rows = answer_rows(table)
+    parsed = {"round": int(found.group(1)), "verdict": found.group(2), "digest": found.group(3),
+              "source": found.group(4) or "reviewer", "rows": {item: pair[0] for item, pair in rows.items()}}
+    if TABLE_FORMAT in table.splitlines():
+        parsed["evidence"] = {item: pair[1] for item, pair in rows.items()}
+    return parsed
+
+
+def record_problem(wanted: tuple[str, ...], said: dict) -> str:
+    """A new table must still have its evidence. Older plans and quick changes keep their recorded verdicts."""
+    rows = said.get("rows") or {}
+    if "evidence" not in said:
+        return problem_of(wanted, rows)
+    return answer_problem(wanted, {item: {"verdict": verdict, "evidence": said["evidence"].get(item)}
+                                   for item, verdict in rows.items()})
 
 
 def passed(task: Task) -> bool:
@@ -332,7 +421,7 @@ def awaits(task: Task) -> str:
     current = subject_digest(task)
     if current and task.review.get("plan_sha") != current:
         return "plan"
-    if result_needed(task) and passed(task) and task.checks.get("commit"):
+    if result_needed(task) and passed(task) and task.checks.get("commit") and not check_again(task):
         now = result_digest(task)
         if now and task.result.get("sha") != now:
             return "result"
@@ -478,7 +567,7 @@ def keep(task: Task, verdict: str, sha: str, text: str) -> None:
     read = "".join(f"- `{name}` `{digest}`\n" for name, digest in (task.review.get("inputs") or {}).items())
     path.write_text(f"# Review of {task.id}\n\nRound {rounds} · {verdict} · digest `{sha}` · {source}\n\n"
                     + (f"What the review read:\n\n{read}\n" if read else "")
-                    + ("## The items\n\n" + "\n".join(table) + "\n\n" if rows or source != "self" else "")
+                    + (f"## The items\n\n{TABLE_FORMAT}\n\n" + "\n".join(table) + "\n\n" if rows or source != "self" else "")
                     + f"{ANSWER}\n\n{text.strip()}\n", encoding="utf-8")
 
 
@@ -525,8 +614,8 @@ def on_subagent_stop(root: Path, payload: dict, agent: str = "claude",
     """Record each review mark of the reviewer agent. The mark counts only for the plan as it is now. In Claude Code
     only the akasha-reviewer agent reviews: a mark of another subagent does not count. Codex has no such agent, and
     its rules ask for a separate reviewer. A PASS mark without a passed row for each item counts as CHANGES. A KEPT row
-counts as the row of the last review only when that row passed. `stale` takes each task whose mark named another
-    version, and so recorded nothing (unrecorded)."""
+    counts as the row of the last review only when that row passed. `stale` takes each task whose mark named another
+    version or a result whose checks have since failed, and so recorded nothing (unrecorded)."""
     if agent == "claude" and usage.kind_of(payload).split(":")[-1] != REVIEWER:
         return ""
     said, handback = _answers(str(payload.get("agent_transcript_path") or ""))
@@ -545,6 +634,11 @@ counts as the row of the last review only when that row passed. `stale` takes ea
             continue
         what = "change" if quick.is_quick(task) else "plan"
         if sha != subject_digest(task) and sha == result_digest(task):
+            if why := check_again(task):
+                lines.append(why)
+                if stale is not None:
+                    stale.append(task.id)                 # the answer is for this task, not for another one that waits
+                continue
             lines.append(take_result(root, task, verdict, sha, "reviewer", text))
             told.append((usage.key(task), "result"))
             continue
@@ -555,7 +649,7 @@ counts as the row of the last review only when that row passed. `stale` takes ea
             continue
         rows = carry(task, answered)
         found = {item: row["verdict"] for item, row in rows.items()}
-        why = problem(task, found) if verdict == "PASS" else ""
+        why = answer_problem(items(task), rows) if verdict == "PASS" else ""
         note(root, task, "CHANGES" if why else verdict, sha, "reviewer", found, why, rows,
              None if quick.is_quick(task) else _plan_text(task), None if quick.is_quick(task) else inputs(task))
         keep(task, task.review["verdict"], sha, text)

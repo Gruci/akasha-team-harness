@@ -10,7 +10,7 @@ When people who don't code build with AI on their own, the product drifts:<br>
 odd results, and changes nobody asked for.<br>
 With Akasha, each person approves one preview, and only that gets built, under your team's rules.
 
-<img src="https://img.shields.io/badge/version-2.2.0-7c3aed" alt="Version 2.2.0">
+<img src="https://img.shields.io/badge/version-2.3.0-7c3aed" alt="Version 2.3.0">
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license"></a>
 <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 or later">
 <img src="https://img.shields.io/badge/engines-Claude%20Code%20%C2%B7%20Codex-111827" alt="Engines: Claude Code and Codex">
@@ -73,7 +73,7 @@ Approve it in your own words, in any language, or tell what to change.<br>
 The AI does the rest, and tells you when the change is merged and when it is live.
 
 > **NOTE:** Python 3.11 or later (the hooks find it as `py -3`, `python3`, or `python`), git, GitHub, and the GitHub
-> CLI `gh`. Codex also needs `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.2.0"` in that Python
+> CLI `gh`. Codex also needs `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.3.0"` in that Python
 > once (on Windows `py -3 -m pip install …`). After that a session start of Codex installs the version of the team by itself.
 
 * * *
@@ -240,10 +240,40 @@ person can tune the harness freely.
 
 | Version | Changes |
 |:--|:--|
+| **v2.3.0** | A pass of the checks holds for exactly the files of its commit, and a review for exactly what it read |
 | **v2.2.0** | The rules of one file right after each edit, and the rules of a team as tables of `akasha.toml` |
 | **v2.1.1** | Minor bug fixes of 2.1.0 |
 | **v2.1.0** | A test step before the commit |
 | **v2.0.0** | The product stays consistent while many people build it at the same time |
+
+<details>
+<summary>What v2.3.0 repairs, and what changes for a team that raises its version</summary>
+
+What it repairs:
+
+- A file that changed while the checks ran went into the commit with their pass. The commit holds exactly the files that the checks read now. A change during the checks fails the new check `unchanged`, and Akasha makes no commit
+- A change of only `plan.md` or the preview after the checks passed counted as a change of the records, and no check ran again
+- The review of a result held only the lines of the change. A plan or a preview that changed after it kept the pass, and so did a binary file with new content. The digest of a result holds the plan, what the plan answers, and the content of each changed binary file now
+- A file named `latest.py` or `inspector.js` counted as a test for the check `proof`. Akasha reads the words of the name now
+- Two rows of a preview with one key passed, and only the last one counted
+- A PASS or N/A row of a reviewer without evidence counted. The server and the watch ask the same of each review that this version writes
+- `akasha check` and `akasha land` wrote their copy of the task over what another command saved while they ran: the notes of a step, a verdict. A save writes only what its command changed now
+- A merge request that GitHub only took (a merge queue) ended the task and deleted its branch, which closes the open pull request. The task ends only when the pull request says that it is merged
+- After the checks passed and then failed again on the same code, the pass stayed, and the landing went on. That pass does not count any more, and `akasha status` names the failed checks of the last run
+- `akasha review` printed the verdict of the plan after it reviewed a result
+- A quick task that waited for the person showed the stage of the build
+- `akasha retro` could not tell which version made the tasks slower. It tells the time from the first approval to the merge for each version now
+
+What changes for a team:
+
+- Before upgrading, check the open pull requests and land those that are nearly ready. Open tasks whose results passed review under 2.2 need a new result review because the digest format changed. Plan and quick reviews still count if their inputs match. A task that raises the team version from below 2.3 to 2.3 or later, or lowers it back, uses the older digest
+- Run formatters in report-only mode (`--check`). If a team check leaves a tracked source file changed, the full `akasha check` run fails at `unchanged`
+- Rename any team check called `unchanged`. Akasha now reserves that name
+- Outside `test/`, `tests/` and `__tests__/`, `proof` looks for a whole word (`test`, `tests`, `spec` or `specs`) in the filename before the final extension. It accepts `order_test.go`, `OrderTest.java`, `OrderTests.cs` and `order.spec.ts`. It skips `smoketest.py` and `conftest.py` outside those folders
+- Each key must be unique within its table of rules or values. If an approved preview repeats a key in one table, fix it and get approval again
+- Once the plan passes review, `akasha review <task> --verdict` can only review the result. Wait for `akasha check <task>` to pass and keep the work copy clean
+
+</details>
 
 <details>
 <summary>What v2.2.0 repairs in the rules of the code</summary>

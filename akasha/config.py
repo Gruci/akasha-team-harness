@@ -36,7 +36,7 @@ CHECK_SETTINGS = ("required", "setup", "run_all_when")
 # The checks of Akasha itself, in flow.py and on the server: a check of the team cannot take their names
 RESERVED_CHECKS = CHECK_SETTINGS + ("secrets", "data", "screen", "version", "quick", "admin_only", "gate",
                                     "evidence", "consistency", "folders", "map", "proof", "ops", "size", "scope",
-                                    "integration", "code", "rules")
+                                    "integration", "code", "rules", "unchanged")
 ONE_LINE_CHECKS = ("tests", "lint")          # a check with one command line: tests = "<command>"
 CHECK_NAME = re.compile(r"[A-Za-z0-9_-]+")
 NOT_IN_BRANCH = re.compile(r"[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{")

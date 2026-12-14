@@ -17,6 +17,7 @@ holds the whole preview, so it holds the specification; the reviewer and the tes
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 VALUE_FIELDS = ("source", "formula", "value", "check")
 RULE_FIELDS = ("when", "then", "example")
@@ -50,6 +51,13 @@ def _rows(body: str, attribute: str) -> dict[str, dict[str, str]]:
     return found
 
 
+def repeated(body: str | None, attribute: str) -> list[str]:
+    """Report repeated keys before _rows reduces the rows of each key to the last one."""
+    keys = re.findall(rf'<tr\b[^>]*\b{attribute}="([^"]+)"', body or "", re.I)
+    return [f"{key}: {count} rows have this key. Give each row its own key"
+            for key, count in Counter(keys).items() if count > 1]
+
+
 def _empty(rows: dict[str, dict[str, str]], fields: tuple[str, ...]) -> list[str]:
     return [f"{key}: the row has no {', '.join(missing)}" for key, cells in rows.items()
             if (missing := [name for name in fields if not cells.get(name)])]
@@ -65,17 +73,20 @@ def value_problems(text: str, required: bool = False) -> list[str]:
     ([preview] data), so the preview must mark one value or more."""
     text = plain(text)
     keys = shown(text)
-    if not keys:
-        return (['the task changes files that make data, and the preview marks no value. Put data-akasha-value="<key>" '
-                 "on each value of the screen that comes from data, and define it in the box of the values"]
-                if required else [])
     body = _box(text, "data")
+    problems = repeated(body, "data-akasha-key")
+    if not keys:
+        if required:
+            problems.append('the task changes files that make data, and the preview marks no value. Put '
+                              'data-akasha-value="<key>" on each value of the screen that comes from data, '
+                              'and define it in the box of the values')
+        return problems
     if body is None:
         return [f'the preview shows {", ".join(keys[:3])} without the box of the values: add <section '
                 'id="akasha-data"> with one row <tr data-akasha-key="<key>"> for each value, with the cells '
                 'data-akasha-field="source", "formula", "value", and "check"']
     rows = _rows(body, "data-akasha-key")
-    return [f"{key}: no row in the box of the values" for key in keys if key not in rows] + \
+    return problems + [f"{key}: no row in the box of the values" for key in keys if key not in rows] + \
         _empty({key: rows[key] for key in keys if key in rows}, VALUE_FIELDS)
 
 
@@ -90,7 +101,7 @@ def rule_problems(text: str) -> list[str]:
                 'data-akasha-field="when", "then", and "example"']
     unmarked = [f'{key}: the rule does not tell who decided it (data-akasha-from="person" or "ai")'
                 for key, cells in rows.items() if "from" not in cells]
-    return _empty(rows, RULE_FIELDS) + unmarked
+    return repeated(body, "data-akasha-rule") + _empty(rows, RULE_FIELDS) + unmarked
 
 
 def problems(text: str, data_required: bool = False) -> list[str]:

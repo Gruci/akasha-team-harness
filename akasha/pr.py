@@ -50,7 +50,9 @@ def meta(task: Task) -> list[str]:
                      f"change `{task.result.get('sha', '')}`), see result.md")
     if task.checks:
         status = ", ".join(f"{name} {value}" for name, value in task.checks.get("status", {}).items())
-        lines.append(f"- Checks on this computer: {status}")
+        again = task.checks.get("refuted")            # flow.REFUTED: the same code failed in a later run
+        lines.append(f"- Checks on this computer: {status}" + (
+            f". A later run on the same code failed ({', '.join(again)}): this pass does not count" if again else ""))
     found = task.checks.get("core") or {}
     if found:
         state = f"approved by @{task.checks['core_approved_by']}" if task.checks.get("core_approved_by") else \

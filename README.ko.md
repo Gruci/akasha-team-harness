@@ -10,7 +10,7 @@
 엉뚱한 결과가 나오고, 아무도 시키지 않은 곳까지 바뀝니다.<br>
 Akasha 와 함께면 각자 시안 하나를 승인하고, 그것만 팀 규칙대로 만들어집니다.
 
-<img src="https://img.shields.io/badge/version-2.2.0-7c3aed" alt="버전 2.2.0">
+<img src="https://img.shields.io/badge/version-2.3.0-7c3aed" alt="버전 2.3.0">
 <a href="#라이선스"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT 라이선스"></a>
 <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 이상">
 <img src="https://img.shields.io/badge/engines-Claude%20Code%20%C2%B7%20Codex-111827" alt="엔진: Claude Code, Codex">
@@ -73,7 +73,7 @@ AI 가 분명해질 때까지 묻고, 브라우저에 시안을 띄웁니다.<br
 나머지는 AI 가 하고, 병합되면 알려 주고, 배포가 끝나면 다시 알려 줍니다.
 
 > **참고:** Python 3.11 이상(훅이 `py -3`, `python3`, `python` 순서로 찾습니다), git, GitHub, GitHub 명령줄 `gh` 가
-> 필요합니다. Codex 는 그 Python 에 `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.2.0"` 도 한 번 필요합니다
+> 필요합니다. Codex 는 그 Python 에 `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.3.0"` 도 한 번 필요합니다
 > (Windows 에서는 `py -3 -m pip install …`). 그 뒤로는 팀 버전이 바뀌면 Codex 세션이 열릴 때 저절로 맞춰집니다.
 
 * * *
@@ -239,10 +239,40 @@ domains/catalog — 상품과 가격을 보관한다
 
 | 버전 | 변경 내용 |
 |:--|:--|
+| **v2.3.0** | 검사의 통과는 그 커밋의 파일에만, 리뷰의 통과는 리뷰가 읽은 것에만 유효 |
 | **v2.2.0** | 파일을 고친 직후 그 파일의 규칙 검사, `akasha.toml` 에 표로 적는 팀 규칙 |
 | **v2.1.1** | 2.1.0 마이너 버그 수정 |
 | **v2.1.0** | 커밋 전 테스트 단계 추가 |
 | **v2.0.0** | 여럿이 동시에 만들어도 제품이 어긋나지 않음 |
+
+<details>
+<summary>v2.3.0 에서 고친 것과, 버전을 올리는 팀에 달라지는 것</summary>
+
+고친 것:
+
+- 검사가 도는 동안 바뀐 파일이 검사 통과와 함께 커밋에 들어가던 것. 이제 커밋에는 검사가 읽은 파일만 들어갑니다. 검사 중에 파일이 바뀌면 새 검사 `unchanged` 가 실패하고 커밋을 만들지 않습니다
+- 검사 통과 뒤에 `plan.md` 나 시안만 바뀌면 기록만 바뀐 것으로 보고 검사를 다시 돌리지 않던 것
+- 결과 리뷰가 변경된 줄만 붙들던 것. 리뷰 뒤에 계획이나 시안이 바뀌어도, 바이너리 파일의 내용이 바뀌어도 통과가 남았습니다. 이제 결과 digest 에 계획, 계획이 답하는 것, 바뀐 바이너리 파일의 내용이 들어갑니다
+- `latest.py`, `inspector.js` 같은 이름을 `proof` 검사가 테스트 파일로 보던 것. 이제 이름을 낱말 단위로 읽습니다
+- 시안에서 키가 같은 두 행이 통과하고 마지막 행만 세던 것
+- 근거가 빈 리뷰어의 PASS·N/A 행을 세던 것. 이 버전이 쓴 리뷰는 서버와 감시도 같은 것을 확인합니다
+- `akasha check` 와 `akasha land` 가 도는 동안 다른 명령이 저장한 것(단계 노트, 판정)을 자기 사본으로 덮어쓰던 것. 이제 저장은 그 명령이 바꾼 것만 씁니다
+- GitHub 가 병합 요청을 받기만 한 상태(병합 대기열)에서 과업을 끝내고 브랜치를 지우던 것. 브랜치가 지워지면 열린 PR 이 닫힙니다. 이제 PR 이 병합됐다고 답할 때만 과업을 끝냅니다
+- 검사가 통과한 뒤 같은 코드에서 다시 실패해도 앞선 통과가 남아 병합이 진행되던 것. 이제 그 통과는 세지 않고, `akasha status` 가 마지막 실행에서 실패한 검사를 보여 줍니다
+- `akasha review` 가 결과를 리뷰하고도 계획의 판정을 출력하던 것
+- 사용자를 기다리는 quick 과업이 구현 단계로 보이던 것
+- `akasha retro` 로 어느 버전에서 과업이 느려졌는지 알 수 없던 것. 이제 첫 승인부터 병합까지의 시간을 버전별로 보여 줍니다
+
+팀에 달라지는 것:
+
+- 버전을 올리기 전에 열린 PR 을 확인하고, 거의 끝난 것은 먼저 병합하세요. 결과 digest 형식이 바뀌어 2.2 에서 결과 리뷰를 통과한 진행 중 과업은 결과를 다시 리뷰받아야 합니다. 검토 대상이 그대로인 계획과 quick 과업의 리뷰는 계속 유효합니다. 팀 버전을 2.3 미만에서 2.3 이상으로 올리거나 그 반대로 내리는 과업 자체는 옛 형식을 씁니다
+- 포매터는 고칠 곳을 보고만 하게 설정하세요(`--check`). 팀 검사가 git 이 추적하는 소스 파일을 바꾼 채로 끝나면 전체 `akasha check` 실행에서 `unchanged` 검사가 실패합니다
+- 팀 검사에 `unchanged` 라는 이름을 썼다면 바꾸세요. 이제 Akasha 가 쓰는 이름입니다
+- `test/`, `tests/`, `__tests__/` 밖에서는 `proof` 가 마지막 확장자를 뺀 파일 이름에서 `test`, `tests`, `spec`, `specs` 를 낱말 단위로 찾습니다. `order_test.go`, `OrderTest.java`, `OrderTests.cs`, `order.spec.ts` 는 인정합니다. 위 폴더 밖의 `smoketest.py`, `conftest.py` 는 제외합니다
+- 규칙 표와 값 표에서 각각 키가 중복되는지 확인하세요. 승인받은 시안의 한 표 안에 같은 키가 두 번 이상 나오면 고치고 다시 승인받으세요
+- 계획 리뷰를 통과한 뒤에는 `akasha review <task> --verdict` 로 결과만 리뷰할 수 있습니다. 먼저 `akasha check <task>` 를 통과하고 작업 사본을 그대로 두세요
+
+</details>
 
 <details>
 <summary>v2.2.0 에서 코드 규칙을 고친 것</summary>

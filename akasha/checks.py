@@ -119,15 +119,32 @@ def _short(text: str, size: int = 3000) -> str:
     return text if len(text) <= size else f"{text[:size // 3]}\n…\n{text[-(size * 2 // 3):]}"
 
 
-def secrets_status(tree: Path, changed: list[str]) -> tuple[str, str]:
+def _staged(tree: Path, name: str) -> str | None:
+    """The text of a file as the index of git holds it, or None: no such file there, or no text."""
+    from akasha.repo import git_bytes
+    shown = git_bytes(tree, "show", f":{name}")
+    try:
+        return None if shown.returncode else shown.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def secrets_status(tree: Path, changed: list[str], index: bool = False) -> tuple[str, str]:
+    """Secret keys in the changed files. `index`: read each file as the index of git holds it, which is what the
+    next commit takes: a file of the work copy can change between this check and the commit."""
     hits = []
     for name in changed:
         path = tree / name
-        if path.is_file():
+        if index:
+            text = _staged(tree, name)
+        elif path.is_file():
             try:
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
                 continue
+        else:
+            continue
+        if text is not None:
             hits += [f"{name}:{line} {kind}" for line, kind in secrets.find(text)]
     return ("FAIL", "\n".join(hits)) if hits else ("PASS", "")
 

@@ -75,7 +75,7 @@ class Facts:
 
 
 def _kind(found: set[str]) -> str:
-    if quick.IMPACT in found:
+    if quick.from_records(found):
         return "quick"
     if REQUEST in found:
         return "agent"
@@ -83,25 +83,27 @@ def _kind(found: set[str]) -> str:
 
 
 def from_records(read: Read, task: str, change: Callable[[str], str] | None = None, text_only: bool = False,
-                 result_approved: bool = True, result_now: str = "") -> Facts:
+                 result_approved: bool = True, result: Callable[[dict[str, str]], str] | None = None) -> Facts:
     """The facts of a task from its records. `read` gives the bytes of a record: from the checkout (the server
     check), or from a commit (the watch). `change` gives the digest of the change of a quick task from its
-    impact.md. `result_now`: the digest of the lines that the change adds and removes (review.change_digest)."""
-    kind = _kind({name for name in KIND_FILES if read(name) is not None})
+    impact.md. `result` gives the digest of the change with the same inputs as the review of the plan."""
+    records = {name: read(name) for name in KIND_FILES}
+    kind = _kind({name for name, data in records.items() if data is not None})
     try:
         approval = json.loads((read(APPROVAL) or b"").decode("utf-8", errors="replace") or "{}")
     except ValueError:
         approval = {}
     said = review.parse((read(review.REVIEW) or b"").decode("utf-8", errors="replace"))
-    impact = (read(quick.IMPACT) or b"").decode("utf-8", errors="replace")
+    impact = (records[quick.IMPACT] or b"").decode("utf-8", errors="replace")
+    inputs = review.input_digests(kind, records.get) if kind in review.INPUTS else {}
     return Facts(task=task, kind=kind, approval=approval if isinstance(approval, dict) else {}, review=said,
-                 preview=digest_of(read(PREVIEW) or b"") if read(PREVIEW) is not None else "",
-                 plan=digest_of(read(PLAN) or b"") if read(PLAN) is not None else "",
-                 inputs=review.input_digests(kind, read) if kind in review.INPUTS else {},
+                 preview=digest_of(records[PREVIEW]) if records[PREVIEW] is not None else "",
+                 plan=digest_of(records[PLAN]) if records[PLAN] is not None else "",
+                 inputs=inputs,
                  change=change(impact) if kind == "quick" and change else "",
                  text_only=text_only, result_approved=result_approved,
                  result=review.parse((read(review.RESULT) or b"").decode("utf-8", errors="replace")),
-                 result_now=result_now)
+                 result_now=result(inputs) if result and kind in review.RESULT_KINDS else "")
 
 
 def problem(team: Team, facts: Facts, merged: bool = False, author: str = "") -> str:
@@ -143,7 +145,7 @@ def problem(team: Team, facts: Facts, merged: bool = False, author: str = "") ->
         files = "the change or impact.md" if kind == "quick" else ", ".join(facts.inputs)
         return f"{files} changed after the review: {ask}"
     if said.get("source") != "self":                  # the agent engine itself gives no row for each item
-        why = review.problem_of(review.ITEMS["quick" if kind == "quick" else "plan"], said.get("rows") or {})
+        why = review.record_problem(review.ITEMS["quick" if kind == "quick" else "plan"], said)
         if why:
             return f"the review in {review.REVIEW} did not pass each item ({why}): {ask}"
     if kind in review.RESULT_KINDS:
@@ -152,9 +154,10 @@ def problem(team: Team, facts: Facts, merged: bool = False, author: str = "") ->
         if said.get("verdict") != "PASS":
             return f"the records hold no review of the result that passed ({review.RESULT}): {ask}"
         if not facts.result_now or said.get("digest") != facts.result_now:
-            return f"the code changed after the review of the result: {ask}"
+            return (f"the code changed after the review of the result, its inputs changed, or the review uses "
+                    f"an older digest: {ask}")
         if said.get("source") != "self":
-            why = review.problem_of(review.ITEMS["result"], said.get("rows") or {})
+            why = review.record_problem(review.ITEMS["result"], said)
             if why:
                 return f"the review in {review.RESULT} did not pass each item ({why}): {ask}"
     return ""
@@ -188,6 +191,10 @@ def choose(team: Team, changed: Iterable[str], branch: str, at_base: Callable[[s
     return (found[0], task or groups[found[0]][0], "") if found else ("", task, "")
 
 
+def _quick(folder: Path) -> bool:
+    return quick.from_records({name for name in KIND_FILES if (folder / name).is_file()})
+
+
 def plan_of(team: Team, root: Path, base: str, changed: list[str], head: str = "") -> tuple[str | None, bool]:
     """The plan of the task of a pull request for the consistency check, from its records in the checkout: (the
     text of plan.md, or None for a quick task; True when the pull request is a task). A pull request without the
@@ -196,7 +203,7 @@ def plan_of(team: Team, root: Path, base: str, changed: list[str], head: str = "
     folder, _task, why = choose(team, changed, head, lambda path: _at(root, base, path), added)
     if why or not folder:
         return "", False
-    if (root / folder / quick.IMPACT).is_file():
+    if _quick(root / folder):
         return None, True
     try:
         return (root / folder / PLAN).read_text(encoding="utf-8", errors="replace"), True
@@ -213,6 +220,8 @@ def preview_of(team: Team, root: Path, base: str, changed: list[str], head: str 
     folder, task, why = choose(team, changed, head, lambda path: _at(root, base, path), added)
     if why or not folder:
         return None, ()
+    if _quick(root / folder):
+        return None, own_of(team, task, folder)
     page = root / folder / PREVIEW
     try:
         text = page.read_text(encoding="utf-8", errors="replace") if forms.written(page) else None
@@ -252,9 +261,14 @@ def server(team: Team, root: Path, base: str, changed: list[str], author: str = 
             return None
 
     start = git(root, "merge-base", base, "HEAD").stdout.strip()
-    facts = from_records(read, task, lambda impact: quick.change_digest(root, start, own, impact) if start else "",
-                         quick.text_only(changed, own),
-                         result_now=review.change_digest(root, start, own, "HEAD") if start else "")
+    if not start:
+        return "FAIL", f"git cannot find where the pull request starts from {base}"
+    try:
+        facts = from_records(read, task, lambda impact: quick.change_digest(root, start, own, impact),
+                             quick.text_only(changed, own),
+                             result=lambda inputs: review.change_digest(root, start, own, "HEAD", read=inputs))
+    except RuntimeError as error:
+        return "FAIL", str(error)
     found = problem(team, facts, author=author)
     if found:
         return "FAIL", found
@@ -282,8 +296,11 @@ def merged(team: Team, root: Path, commit: str, changed: list[str], task: Task, 
         shown = git(root, "show", f"{commit}:{folder}/{record_name}")
         return shown.stdout.encode("utf-8") if shown.returncode == 0 else None
 
-    facts = from_records(read, name, lambda impact: quick.change_digest(root, f"{commit}^1", own, impact, commit),
-                         quick.text_only(changed, own), task.approval.get("source") == "result",
-                         review.change_digest(root, f"{commit}^1", own, commit))
+    try:
+        facts = from_records(read, name, lambda impact: quick.change_digest(root, f"{commit}^1", own, impact, commit),
+                             quick.text_only(changed, own), task.approval.get("source") == "result",
+                             lambda inputs: review.change_digest(root, f"{commit}^1", own, commit, read=inputs))
+    except RuntimeError as error:
+        return str(error)
     return problem(team, facts, merged=True, author=author)
 
