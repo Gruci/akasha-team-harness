@@ -262,83 +262,12 @@ person can tune the harness freely.
 
 ## Changelog
 
-**[v2.4.0](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.4.0)** · Focused context, reuse guidance, impact-based workflows, short handoffs between stages and lessons for review
-
-<details>
-<summary>Previous versions</summary>
-
 | Version | Changes |
 |:--|:--|
-| **v2.3.0** | A pass of the checks holds for exactly the files of its commit, and a review for exactly what it read |
-| **v2.2.0** | The rules of one file right after each edit, and the rules of a team as tables of `akasha.toml` |
-| **v2.1.1** | Minor bug fixes of 2.1.0 |
-| **v2.1.0** | A test step before the commit |
+| **v2.4.0** | Focused context, reuse guidance, impact-based workflows, short handoffs between stages and lessons for review |
 | **v2.0.0** | The product stays consistent while many people build it at the same time |
 
-<details>
-<summary>What v2.3.0 repairs, and what changes for a team that raises its version</summary>
-
-What it repairs:
-
-- A file that changed while the checks ran went into the commit with their pass. The commit holds exactly the files that the checks read now. A change during the checks fails the new check `unchanged`, and Akasha makes no commit
-- A change of only `plan.md` or the preview after the checks passed counted as a change of the records, and no check ran again
-- The review of a result held only the lines of the change. A plan or a preview that changed after it kept the pass, and so did a binary file with new content. The digest of a result holds the plan, what the plan answers, and the content of each changed binary file now
-- A file named `latest.py` or `inspector.js` counted as a test for the check `proof`. Akasha reads the words of the name now
-- Two rows of a preview with one key passed, and only the last one counted
-- A PASS or N/A row of a reviewer without evidence counted. The server and the watch ask the same of each review that this version writes
-- `akasha check` and `akasha land` wrote their copy of the task over what another command saved while they ran: the notes of a step, a verdict. A save writes only what its command changed now
-- A merge request that GitHub only took (a merge queue) ended the task and deleted its branch, which closes the open pull request. The task ends only when the pull request says that it is merged
-- After the checks passed and then failed again on the same code, the pass stayed, and the landing went on. That pass does not count any more, and `akasha status` names the failed checks of the last run
-- `akasha review` printed the verdict of the plan after it reviewed a result
-- A quick task that waited for the person showed the stage of the build
-- `akasha retro` could not tell which version made the tasks slower. It tells the time from the first approval to the merge for each version now
-
-What changes for a team:
-
-- Before upgrading, check the open pull requests and land those that are nearly ready. Open tasks whose results passed review under 2.2 need a new result review because the digest format changed. Plan and quick reviews still count if their inputs match. A task that raises the team version from below 2.3 to 2.3 or later, or lowers it back, uses the older digest
-- Run formatters in report-only mode (`--check`). If a team check leaves a tracked source file changed, the full `akasha check` run fails at `unchanged`
-- Rename any team check called `unchanged`. Akasha now reserves that name
-- Outside `test/`, `tests/` and `__tests__/`, `proof` looks for a whole word (`test`, `tests`, `spec` or `specs`) in the filename before the final extension. It accepts `order_test.go`, `OrderTest.java`, `OrderTests.cs` and `order.spec.ts`. It skips `smoketest.py` and `conftest.py` outside those folders
-- Each key must be unique within its table of rules or values. If an approved preview repeats a key in one table, fix it and get approval again
-- Once the plan passes review, `akasha review <task> --verdict` can only review the result. Wait for `akasha check <task>` to pass and keep the work copy clean
-
-</details>
-
-<details>
-<summary>What v2.2.0 repairs in the rules of the code</summary>
-
-- A file of 800 lines did not pass the limit 800: Akasha counted one line too many. A team that set `[size] file` one higher for that sets the real number now
-- A function inside an `if`, a `try`, or a `with` at the top of a file or of a class had no limit
-- Of two functions with one name, a getter and its setter, only the last one had a limit
-- A file with a byte that is not UTF-8 parsed for Akasha, and no Python imports it
-- The rule `undefined` asked nothing of a file that calls `vars(x)`
-- The rule `header` read only a first line that ends with the path, and took an address for a path
-- A second class got the function inside a function of an old one, and the rule `nested` said nothing
-- The rule `tls` and the rules of the team took a line for a comment by its start. So a line of Python that starts with a star (`*args, verify=False,`), a line that starts with `#` inside a text of more lines of Python (a prompt), the code after `/* … */` on the same line, and the heading of a document passed. Akasha reads where a comment starts and ends in the language of the file
-- A file larger than 1 MB passed the rules of the code and of the team without a word. A note names it now, also in the server check
-- The limit of a function did not hold in a Python file that names another encoding than UTF-8
-- A commit that came to the default branch without the answer of the check of its pull request kept what it broke, and no later check named it. The watch asks the rules of the code of each commit, and reports what it breaks
-- The watch said "reported" also when GitHub made no issue. The run fails now, and its log holds the report
-</details>
-
-<details>
-<summary>What v2.1.1 repairs</summary>
-
-- The hook at the end of a turn stopped a turn at each new stage. It stops a turn only when the task waits for the person
-- After the review of the result, a task showed the build again, and the first landing asked for a check again
-- A `summary.md` that was written while a check ran went into `.git/info/exclude`
-- A landing that started in its work copy could not remove that folder after the merge
-- The branch of a cancelled task stayed on the server
-- Akasha did not tell why GitHub did not take an update of a pull request. This occurs with a gh before 2.73, and `akasha doctor` tells it
-- A task that was resumed came back before its plan, and nothing told it
-- After a handoff, the next session start could remove the work copy on the computer that resumed the task
-- The usage counted the agents of Claude Code itself as agents that Akasha did not read, and an agent with a name as "other"
-- The worker could not write `summary.md`. The main session writes it
-</details>
-
 [All releases](https://github.com/Gruci/akasha-team-harness/releases)
-
-</details>
 
 * * *
 
