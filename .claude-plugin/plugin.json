@@ -1,7 +1,7 @@
 {
   "name": "akasha",
-  "version": "2.3.0",
-  "description": "Akasha: a light team harness. Each person asks for a change and approves a preview; the AI plans, gets the plan reviewed by another AI, builds, checks, and lands it.",
+  "version": "2.4.0",
+  "description": "Akasha helps coding agents reuse existing code and apply team checks and reviews based on the change.",
   "author": {"name": "Daehyun Kim", "url": "https://github.com/Gruci"},
   "homepage": "https://github.com/Gruci/akasha-team-harness",
   "repository": "https://github.com/Gruci/akasha-team-harness",

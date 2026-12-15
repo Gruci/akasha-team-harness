@@ -5,9 +5,9 @@ description: Set up Akasha in a repository as its administrator: the team rules,
 
 # Set up Akasha (administrator)
 
-The administrator sets up the repository once. After the setup, each teammate only asks for changes and approves
-previews. The session start notice gives the Akasha command; this skill writes it as `akasha`. Talk with the person in
-their language and in simple words.
+The administrator sets up the repository once. Teammates ask for changes and review decisions or diffs as needed.
+Leave `[quick] routine` empty unless the team explicitly preauthorizes narrow paths. The session start notice
+gives the command written here as `akasha`. Talk with the person in their language and in simple words.
 
 ## Steps
 

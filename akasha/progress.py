@@ -30,6 +30,7 @@ STAGES = {
     "no-screen": (("plan", 25, 20), ("review", 15, 10), ("approval", 5, 0), ("build", 40, 40), ("result", 5, 10),
                   ("merge", 5, 3), ("deploy", 5, 2)),
     "quick": (("build", 50, 15), ("review", 20, 5), ("approval", 10, 0), ("merge", 10, 3), ("deploy", 10, 2)),
+    "routine": (("build", 80, 15), ("merge", 10, 3), ("deploy", 10, 2)),
     "agent": (("plan", 15, 15), ("review", 10, 10), ("build", 40, 40), ("result", 15, 10), ("approval", 10, 0),
               ("merge", 5, 3), ("deploy", 5, 2)),
 }
@@ -91,6 +92,8 @@ def where(facts: Facts) -> tuple[str, str]:
         return ("deploy", "work") if facts.deploying else ("", "done")
     if facts.status == "landing":
         return "merge", "repair" if phase == "land-fix" else "work"
+    if facts.kind == "routine":
+        return ("merge", "work") if facts.checks_passed else ("build", "work")
     if facts.kind == "quick":
         # The order of a quick task: the change with impact.md, its review, the approval of the person, then the
         # checks and the summary, which are part of the merge here. The checks can pass before the approval too:

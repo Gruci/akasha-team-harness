@@ -199,7 +199,8 @@ def problem(found: list[Candidate], plan: str | None) -> str:
         old = candidate.old
         lines.append(f"{candidate.path}:{candidate.new.line} {candidate.new.name} — {candidate.why}\n"
                      f"    {candidate.other}:{old.line} {old.name}{old.signature}"
-                     + (f" — {old.doc}" if old.doc else ""))
+                     + (f" — {old.doc}" if old.doc else "")
+                     + f"\n    Inspect uses and tests with akasha find {old.name}")
     more = f"\n… and {len(open_ones) - SHOWN} more" if len(open_ones) > SHOWN else ""
     first = open_ones[0]
     if plan is None:
@@ -216,6 +217,8 @@ class Found:
     """What the check found beside its verdict: the keys of the definitions that the change adds and changes."""
     added: list[str]
     changed: list[str]
+    duplicates: int = 0
+    wraps: int = 0
 
 
 def examine(team: Team, tree: Path, base: str, keep: Path | None, plan: str | None, candidates: bool = True,
@@ -260,6 +263,9 @@ def examine(team: Team, tree: Path, base: str, keep: Path | None, plan: str | No
                                                   if (tree / path).is_file()})
         stops += boundaries.cycles(team, was, now.graph)
     found, notes = compare(team, before, now, changed, registered)
+    if found_out is not None:
+        found_out.duplicates = len(found)
+        found_out.wraps = sum(action == "wraps" for action, _where, _note in table)
     notes += loose
     unread = [f"note — {path}: Akasha could not read it ({now.files[path].unread}), so it compared no name of it"
               for path in changed if path in now.files and now.files[path].unread]

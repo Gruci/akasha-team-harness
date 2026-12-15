@@ -11,7 +11,7 @@ the merged rules, also when its checkout is old.
 [team]
 admins = ["lead", "dba"]           # GitHub names: they keep the rules, and approve a change of the structure
 agents = ["ops-bot"]               # GitHub names of agent accounts: a person approves their result before the merge
-version = "2.3.0"                  # the Akasha of the team: the CI, the watch, and each computer run it
+version = "2.4.0"                  # the Akasha of the team: the CI, the watch, and each computer run it
 
 [risk]
 paths = ["db/**", "**/migrations/**", "deploy/**"]     # only an administrator changes them
@@ -105,7 +105,7 @@ approves the preview of their own request; the person who asked an agent account
 | `admins` | The GitHub names of the administrators. Only they change `akasha.toml`, `.github/`, CODEOWNERS, and the paths of `[risk]`. They change the GitHub settings, and get the questions of `akasha help` and the reports of the watch. The AI talks with them as with developers, and they can make a task without a screen (`[preview] screens`) |
 | `own_procedure` | The GitHub names of the people who keep the own procedure of the repository outside Akasha, for example the administrator who built it. Akasha does not stop their work outside its tasks (their own work copies, edits in the main checkout, their merges), and the watch accepts their pull requests when the checks passed. The other rules (a force push, a push to the default branch, `.env`) stay |
 | `agents` | The GitHub names of agent accounts: a program (the relay) runs their sessions and gives them the requests of people. Each task of such an account is an agent task, without a preview: the person approves the result before the merge. An agent account has the rules of a teammate, so it cannot also be in `admins` or `own_procedure`. An older Akasha does not know this key: it treats an agent account as a teammate, which needs a preview |
-| `version` | The version of Akasha that the team uses, for example `"2.3.0"`. An administrator chooses it: `akasha setup` writes the running version only when the setting is empty, and never changes it after that. The CI and the watch run that version itself, and each computer too: after a raise, `/plugin update akasha@akasha` moves a computer, and no computer takes a new Akasha by itself. A computer of another patch of the same minor version (2.1.x) is told and does not stop: a patch changes no rule. An Akasha of another minor version starts, continues, and lands no task. See "Change the rules, or update Akasha" in [set up a team](admin.md) |
+| `version` | The version of Akasha that the team uses, for example `"2.4.0"`. An administrator chooses it: `akasha setup` writes the running version only when the setting is empty, and never changes it after that. The CI and the watch run that version itself, and each computer too: after a raise, `/plugin update akasha@akasha` moves a computer, and no computer takes a new Akasha by itself. A computer of another patch of the same minor version (2.1.x) is told and does not stop: a patch changes no rule. An Akasha of another minor version starts, continues, and lands no task. See "Change the rules, or update Akasha" in [set up a team](admin.md) |
 
 ## `[risk]`
 
@@ -131,35 +131,27 @@ table name in the text of SQL, or another language: put such files into `paths`.
 
 ## `[quick]`
 
-A quick task changes only existing files that no other area uses, for example a typo or one setting (see "A quick
-task" in [how it works](how-it-works.md)). Akasha knows the users of code of Python, JavaScript, and TypeScript from
-the imports, and text for people (`*.md`, `*.txt`, `*.rst`, `*.adoc`) has none. It cannot tell who uses another kind
-of file, for example a CSS file, a template, or a settings file: a quick task changes such a file only when it matches
-`paths`.
+Akasha can start a quick task for a small local edit. A concrete list of files helps it estimate the impact.
+See [how the diff is classified](how-it-works.md#a-quick-task). These settings serve different purposes.
 
-| Key | Value |
+| Key | Effect |
 |:--|:--|
-| `paths` | File patterns of files other than code and text that a quick task can change, for example `["config/messages/*.json", "src/pages/*/*.css"]`. Do not put files that many screens read here, for example a global style sheet |
-
-Put only files that one screen or one area reads. For example, a team whose pages each have their own style sheet and
-whose settings of one job are in their own file:
+| `paths` | Permit additional file types for reviewed quick changes, such as a specific style sheet |
+| `routine` | Explicitly preauthorize narrow, low-impact files to land after checks without individual approval or review. Empty by default |
 
 ```toml
 [quick]
-paths = [
-  "src/pages/*/*.module.css",   # the style of one page: only that page imports it
-  "config/jobs/*.yaml",         # the settings of one job: only that job reads its file
-  "locales/*/help.json",        # the help text of the help screen
-]
+paths = ["themes/local.css"]
+routine = ["docs/help.md", "src/format/date.py", "tests/test_date.py"]
 ```
 
-Here `src/styles/global.css` and `config/app.yaml` stay out: each screen reads them, so a change of them needs a full
-task with a preview. A pattern that ends with `/` means each file under that folder.
-
-Code of Python, JavaScript, and TypeScript needs no pattern: Akasha finds its users from the imports. Text for people
-needs no pattern either. A quick task that changes only text for people needs no review of the akasha-reviewer agent:
-`impact.md` and the approval of the person are enough. Each other quick task, also one of a file of `paths`, needs the
-review.
+Every product path in the actual diff must match `routine`. Prefer individual files with a stable contract.
+The team is delegating ordinary edits to those files. Keep business rules, deployment files and indirect
+dependencies out of the list. Mark sensitive paths in `[risk]`, data and screens in `[preview]`, shared code in
+`[core]` and business implementations in the definitions registry. A static map cannot detect every runtime use.
+Only a policy already on the base branch can authorize the change. A generated report binds the exact diff.
+The server and watch repeat this check. A review and personal approval remain required for ordinary quick code
+changes. A change confined to documentation for people needs just the approval of the diff.
 
 ## `[preview]`
 
@@ -332,6 +324,7 @@ first sheets, and `akasha map` joins them with the code.
 purpose = "Takes an order and changes its state"    # one line: what the area keeps
 owners = ["mina"]                                   # GitHub names
 uses = ["catalog", "payments"]                      # the areas that its code calls
+decisions = ["Compute fees in billing so exports and screens use the same rounding."]
 contracts = ["openapi.yaml"]                        # files of the area that other parts rely on
 tables = ["orders", "order_items"]                  # the tables that only this area writes
 ```
@@ -341,6 +334,7 @@ tables = ["orders", "order_items"]                  # the tables that only this 
 | `purpose` | One line that tells what the area keeps. A sheet without it, or with a TODO, fails the check `map` |
 | `owners` | The GitHub names of the people who answer for the area. `akasha map` shows them |
 | `uses` | The areas that the code of this area may call: the whole folder of an area, or its last folder when no other area ends with it. A new import of another area fails until the sheet names it |
+| `decisions` | Optional short explanations of decisions and rejected alternatives. The map and task context show them. Use a test or an enforceable rule for behavior that must hold |
 | `contracts` | File patterns inside the area. A change of existing lines of such a file waits for the approval of an administrator, as a change of core code does |
 | `tables` | The tables that only this area writes. New code of another area that writes one of them (`insert into`, `update`, `delete from`) fails. A table is in one sheet only |
 

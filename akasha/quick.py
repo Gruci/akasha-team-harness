@@ -1,30 +1,19 @@
-"""A quick task: a small change that no other area of the code uses, for example a typo or one setting.
-
-It needs no preview of the result and no plan. The agent engine makes the change first, then writes impact.md in the
-records folder: each changed file, who uses it, and why no other screen changes. The akasha-reviewer agent reviews
-the change with impact.md. A change of only text for people (DOCS) needs no review: no code reads it, and the
-person reads all of it in the preview. A file that a tool or an agent reads (TOOL_TEXT), such as requirements.txt or
-CLAUDE.md, is not text for people: its change needs the review. Then `akasha preview` makes the preview from the change itself, and the person
-approves it in the chat, as for each task. The review and the approval hold the digest of the change: a later change
-needs both again.
-
-Akasha decides from what the change touches, not from its size: one line of a button that many screens use is not a
-quick change. A quick change only changes existing files; it adds and deletes no file, so a new screen never comes
-in without a preview. The server check examines the same rules on GitHub for each pull request whose records have
-impact.md. The watch asks for the review in the same way: only for a quick task that changed more than text."""
+"""Small changes. The same impact classification runs before landing and on the server."""
 
 from __future__ import annotations
 
 import hashlib
 import html
 import re
+import shutil
+import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
-from akasha import core, forms
-from akasha.checks import ADMIN_PATHS, matches, touches
+from akasha import forms
+from akasha.checks import matches
 from akasha.config import Team
-from akasha.repo import default_branch, git, names
+from akasha.repo import batches, default_branch, git, names
 from akasha.task import PLAN, Task, each, folders_of, outside, own_records, record, record_folders, records
 
 IMPACT = "impact.md"
@@ -38,6 +27,13 @@ MOST = 200_000                       # characters of the change that the preview
 
 def is_quick(task: Task) -> bool:
     return task.kind == "quick"
+
+
+def display(task: Task, current: str) -> tuple[str, str]:
+    """Show the policy for the checked version without changing the task format used by older clients."""
+    if is_quick(task) and current and task.stats.get("routine") == current:
+        return "routine", "team policy" if task.status == "preview" else task.status
+    return task.kind, task.status
 
 
 def base(tree: Path) -> str:
@@ -63,25 +59,8 @@ def problems(team: Team, tree: Path, start: str, end: str = "", own: Iterable[st
     """Why the change of the work copy since `start` (or up to the commit `end`) is not a quick change, or [] when it
     is one. `own`: the records folders of the task, which are no part of the change. The same rules hold for each
     person: an administrator who needs more makes a full task."""
-    changed = changes(tree, start, own, end)
-    found = [f"{path}: {'a new file' if kind == 'A' else 'a deleted file'}. A quick change only changes existing "
-             "files" for path, kind in changed.items() if kind in "AD"]
-    edited = [path for path, kind in changed.items() if kind not in "AD"]
-    if not edited:
-        return found
-    locked = set(touches(edited, ADMIN_PATHS + team.risk_paths))
-    graph = core.Graph(tree, start, team.record_roots)
-    for path in edited:
-        if path in locked:
-            found.append(f"{path}: only an administrator changes it")
-        elif any(matches(path, item) for item in team.data_paths):
-            found.append(f"{path}: it makes data that people see, so the preview defines its values")
-        elif why := core.reason(path, team, graph):
-            found.append(f"{path}: {why}, so the change can reach other screens")
-        elif not path.endswith(core.PY + core.JS) and not any(matches(path, item) for item in DOCS + team.quick_paths):
-            found.append(f"{path}: Akasha cannot tell which screens use this kind of file. An administrator can "
-                         "allow it in [quick] paths of akasha.toml")
-    return found
+    from akasha import impact
+    return impact.assess(team, tree, start, own, end).problems
 
 
 def _for_people(path: str) -> bool:
@@ -105,9 +84,11 @@ def needs_review(task: Task) -> bool:
     return not text_only(changes(tree, base(tree), own_records(task)), own_records(task))
 
 
-def reviewed(task: Task, now: str) -> bool:
+def reviewed(task: Task, now: str, changed: Iterable[str] | None = None) -> bool:
     """True when the change needs no review, or the reviewer passed this version of it (digest `now`)."""
-    return not needs_review(task) or (task.review.get("verdict") == "PASS" and task.review.get("plan_sha") == now)
+    if task.review.get("verdict") == "PASS" and task.review.get("plan_sha") == now:
+        return True
+    return text_only(changed, own_records(task)) if changed is not None else not needs_review(task)
 
 
 def from_records(names: set[str]) -> bool:
@@ -140,28 +121,51 @@ def _diff(tree: Path, start: str, own: Iterable[str], end: str = "") -> str:
     or up to the commit `end`. The line ends do not count, as in the digest of a file. The move of the records to
     the archive changes nothing of it: both folders are records. The settings of git of a computer do not count
     either: the server and each computer get the same text for the same change."""
-    shown = git(tree, "-c", "core.quotePath=false", "-c", "diff.algorithm=myers", "diff", "--no-renames",
-                "--no-color", "--no-ext-diff", "--no-textconv", "--full-index", "-U3", "--src-prefix=a/",
-                "--dst-prefix=b/", start, *([end] if end else []), "--",
-                ".", *(f":(exclude){folder.rstrip('/')}/**" for folder in each(own)))
+    own = each(own)
+    args = ("-c", "core.quotePath=false", "-c", "diff.algorithm=myers", "diff", "--no-renames",
+            "--no-color", "--no-ext-diff", "--no-textconv", "--full-index", "-U3", "--src-prefix=a/",
+            "--dst-prefix=b/", start, *([end] if end else []), "--",
+            ".", *(f":(exclude){folder.rstrip('/')}/**" for folder in own))
+    untracked = [] if end else [path for path in names(tree, "ls-files", "--others", "--exclude-standard")
+                                if outside(path, own)]
+    if untracked:
+        # Include a regression test in the preview and digest even before the first check stages it.
+        # Copy the index to preserve staged additions and deletions without touching the user's index.
+        with tempfile.TemporaryDirectory() as folder:
+            index = Path(folder) / "index"
+            source = git(tree, "rev-parse", "--git-path", "index").stdout.strip()
+            shutil.copyfile(tree / source, index)
+            env = {"GIT_INDEX_FILE": str(index)}
+            for group in batches(untracked):
+                added = git(tree, "--literal-pathspecs", "add", "-N", "--", *group, env=env)
+                if added.returncode:
+                    raise RuntimeError(f"Cannot include new files in the change: {added.stderr[:300]}")
+            shown = git(tree, *args, env=env)
+    else:
+        shown = git(tree, *args)
+    if shown.returncode:
+        raise RuntimeError(f"Cannot read the change: {shown.stderr[:300]}")
     return shown.stdout.replace("\r\n", "\n")
 
 
 def change_digest(tree: Path, start: str, own: Iterable[str], impact: str, end: str = "") -> str:
     """The digest of a change since `start` and of the text of impact.md, without a task object: the server and the
     watch count it again from the pull request (evidence.py)."""
-    change = _diff(tree, start, own, end)
+    return _digest(_diff(tree, start, own, end), impact)
+
+
+def _digest(change: str, impact: str) -> str:
     text = impact.replace("\r\n", "\n")
     return hashlib.sha256(f"{change}\n--- impact.md ---\n{text}".encode()).hexdigest()[:12]
 
 
-def digest(task: Task) -> str:
+def digest(task: Task, start: str = "") -> str:
     """The digest of the change and of impact.md, or "" before impact.md. The review and the approval hold it."""
     note = record(task, IMPACT)
     if not task.workcopy or not forms.written(note):
         return ""
     tree = Path(task.workcopy)
-    return change_digest(tree, base(tree), own_records(task), note.read_text(encoding="utf-8", errors="replace"))
+    return change_digest(tree, start or base(tree), own_records(task), note.read_text(encoding="utf-8", errors="replace"))
 
 
 def preview_text(task: Task) -> str:
@@ -170,11 +174,12 @@ def preview_text(task: Task) -> str:
     start = base(tree)
     impact = record(task, IMPACT).read_text(encoding="utf-8", errors="replace")
     change = _diff(tree, start, own_records(task))
+    current = _digest(change, impact)
     if len(change) > MOST:
         change = change[:MOST] + "\n…"
     files = "".join(f"<li><code>{html.escape(path)}</code></li>" for path in changes(tree, start, own_records(task)))
     return (f'<!doctype html><html><meta charset="utf-8"><meta name="akasha-change" '
-            f'content="{digest(task)}"><title>{html.escape(task.title)}</title>'
+            f'content="{current}"><title>{html.escape(task.title)}</title>'
             '<body style="font-family:sans-serif;max-width:960px;margin:32px auto;padding:0 16px;line-height:1.6">'
             f'<h1>{html.escape(task.title)}</h1>'
             '<section id="akasha-decisions"><h2>Quick change</h2>'
@@ -196,15 +201,22 @@ def shown_change(task: Task) -> str:
 def missing(team: Team, task: Task) -> str:
     """What the quick task still needs before the landing, or "". The checks and the summary come after."""
     tree = Path(task.workcopy)
-    found = problems(team, tree, base(tree), own=own_records(task))
+    from akasha import impact
+    start = base(tree)
+    assessment = impact.assess(team, tree, start, own_records(task))
+    found = assessment.problems
     if found:
         return ("this is not a quick change: " + "; ".join(found[:5]) + f". Run `akasha upgrade {task.id}`: the "
                 "task becomes a full task with a preview and a plan")
-    now = digest(task)
+    if task.stats.get("routine"):
+        if assessment.routine and assessment.current(record(task, IMPACT)):
+            return ""
+        return f"The routine policy or change has moved. Run akasha check {task.id} to update its impact."
+    now = digest(task, start)
     if not now:
         return (f"write {records(task)}/{IMPACT}: each changed file, which screens use it, and why no other screen "
                 "changes")
-    if not reviewed(task, now):
+    if not reviewed(task, now, assessment.files):
         return (f"the akasha-reviewer agent did not pass this version of the change (digest {now}). Ask it to "
                 f"review the quick task {task.id}")
     if not task.approval or task.approval.get("change_sha") != now:

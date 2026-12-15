@@ -1,42 +1,10 @@
-"""The notes of a task: what each step of the work found, for the step after it.
+"""A small, checked handoff between fresh workers on a multi-stage task.
 
-The work of a task runs in steps: the preview, the plan, and the build. An agent that goes on from one step to the
-next reads its whole conversation again at each call: the guides and the code that the preview needed come along to
-each call of the plan and of the build. So each step runs in a new context. What a step found must then be in a
-file, not in the head of an agent: each step ends with its own part of notes.md in the records of the task, and the
-next step starts from that file and from `akasha status <task> --brief`. It opens only the lines that the notes
-name, and the files that it changes: it does not explore the code again.
-
-    ## Plan
-
-    ### Facts
-    - `src/orders/queries.py:44` `list_orders(filter)` gives the orders of one day. It has two callers:
-      `src/orders/api.py:12` and `src/reports/daily.py:80`
-    ### Decisions
-    ### Next
-    ### Examples
-    ### Traps
-    ### Not verified
-    ### Commands
-
-Each part has these seven fields (FIELDS). A field with nothing says `none`. Each fact names its file and line, so
-the next step opens only that place, and a wrong fact shows at once.
-
-`akasha notes <task>` examines the part of the step that ends: each field is there, each fact names a file and a
-line, and each `path:line` of the part is in the work copy. It keeps the digest of the part that passed (Task.notes).
-Akasha does not go on to the next step without it: `akasha preview` shows no preview without the part Preview, and no
-code changes without the part Plan (flow.gate). Akasha examines a part once, at the end of its step: the build moves
-the lines that the part Plan names, and that stops nothing.
-
-The step of the plan ends with a plan that its review can read: `akasha notes` examines there what the check `scope`
-asks of the plan alone (steps.unready), in the context that wrote the plan. After the review, a repair of the way
-the plan is written would change its digest, and ask for the review again.
-
-The reviewer never reads the notes: they hold what the worker believes, and a mistake of the worker must not reach
-the review through them. The reviewer reads the code itself.
-
-A quick task has no steps and keeps no notes. A task that an older Akasha started has none either (Task.notes is
-empty): nothing stops it."""
+The next worker needs the source of a fact, the decisions that affect the work, and what comes next.
+Keep one part per stage. A quick task keeps no notes. Already accepted parts retain their digests and
+older seven-field notes remain readable. Each path and line is checked when the part changes, since
+later work may move those lines. The plan also passes the scope check before its independent review.
+"""
 
 from __future__ import annotations
 
@@ -50,7 +18,8 @@ from akasha.task import PLAN, Task, load, record, records, save
 NOTES = "notes.md"
 PARTS = ("preview", "plan", "build")             # in the order of the steps
 TITLES = {"preview": "Preview", "plan": "Plan", "build": "Build"}
-FIELDS = ("Facts", "Decisions", "Next", "Examples", "Traps", "Not verified", "Commands")
+FIELDS = ("Facts", "Decisions", "Next")
+HANDOFF_LIMIT = 600
 SHOWN = 6                                        # the problems of a part that one message tells
 
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
@@ -67,33 +36,16 @@ _EXTENSION = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,7}$")
 FORM = """\
 # Notes
 
-<!-- What each step of the work found, for the step after it. Each step runs in a new context: the next agent starts
-     from this file and from `akasha status {task} --brief`. It opens only the lines that this file names, and does
-     not explore the code again. So write what is true and exact, and only what the next step needs.
-
-     Each step adds its own part at its end: `## Preview`, `## Plan`, or `## Build`, with these seven headings. Write
-     `none` under a heading that has nothing. Then run `akasha notes {task}`: it examines the part, and each file
-     and line that the part names. Never change the part of another step: when one of its facts is wrong, say so
-     in your own part.
+<!-- Add your part only (## Preview, ## Plan or ## Build). Run `akasha notes {task}`.
+     Keep it short. Use `none` for empty fields. Leave earlier parts intact.
 
      ## Plan
-
      ### Facts
-     - `path/of/file.py:44` what is true there, and what follows from it. Each fact names its file and line, from
-       the top of the work copy: `path:line` or `path:line-line`. A fact from outside the code names its address
+     - `path/file.py:44` what the next worker needs to know, or a source URL
      ### Decisions
-     - what you decided, each way that you did not take, and why not
+     - what was decided and why
      ### Next
-     - where the next step works: each file with its lines, in the order of the work. Do not repeat plan.md: name
-       its step (S2) and add what it does not hold
-     ### Examples
-     - the existing code whose form the next step follows: `path:line`
-     ### Traps
-     - what you tried and what did not work; what breaks when it changes
-     ### Not verified
-     - what is still a guess. The next step verifies it first
-     ### Commands
-     - `the command of a check or a test`: what it prints when it passes -->
+     - next step or test, plus anything still unverified -->
 """
 
 
@@ -207,8 +159,33 @@ def now(task: Task) -> str:
     return "build" if review.passed(task) and task.notes.get("plan") else "plan"
 
 
+def handoff(task: Task) -> list[str]:
+    """Present only the last checked part for this stage. Never present changed text as verified."""
+    current = now(task)
+    if not current:
+        return []
+    part = next((p for p in reversed(PARTS[:PARTS.index(current) + 1]) if task.notes.get(p)), "")
+    if not part:
+        return []
+    try:
+        body = read(record(task, NOTES).read_text(encoding="utf-8", errors="replace")).get(part, "")
+    except OSError:
+        body = ""
+    if not body or digest(body) != task.notes[part]:
+        return [f"Check {NOTES} · {TITLES[part]} changed or missing. Run akasha notes {task.id}."]
+    fields = _fields(body)
+    lines = [f"{TITLES[part]} handoff · {NOTES}"]
+    share = (HANDOFF_LIMIT - len(lines[0])) // len(FIELDS)
+    for name in FIELDS:
+        value = " ".join(fields.get(name.lower(), "").split())
+        if value and not _NONE.fullmatch(value):
+            limit = share - len(name) - 4
+            lines.append(f"{name} · " + (value if len(value) <= limit else value[:limit - 1] + "…"))
+    return lines
+
+
 def _how(task: Task, part: str) -> str:
-    return (f"Add the part `## {TITLES[part]}` to {record(task, NOTES)} with the seven headings `### "
+    return (f"Add the part `## {TITLES[part]}` to {record(task, NOTES)} with the headings `### "
             f"{'`, `### '.join(FIELDS)}`: each fact with its file and line (`path:line`), and `none` under a heading "
             f"that has nothing. Then run `akasha notes {task.id}`")
 
@@ -230,7 +207,7 @@ def line(task: Task) -> str:
         return ""
     done = [TITLES[part] for part in PARTS if task.notes.get(part)]
     owed = now(task)
-    return (f"notes: {record(task, NOTES)} · " + (f"start from the part {', '.join(done)}" if done else
+    return (f"notes: {record(task, NOTES)} · " + (f"start from the part {done[-1]}" if done else
                                                  "no part yet")
             + (f" · this step ends with the part {TITLES[owed]} (`akasha notes {task.id}`)"
                if owed and not task.notes.get(owed) else ""))

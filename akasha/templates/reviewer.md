@@ -19,7 +19,8 @@ long (`akasha check`). You judge what it cannot see.
    that the AI proposed. Never read `notes.md` of the records: the worker wrote there what it believes about the
    code, and a mistake of the worker must not reach you through it. Read the code itself.
 3. Read the files that `[guides] plan` and `[guides] review` of `akasha.toml` name. They are the rules of the team.
-   Run the Akasha command with `map`: it shows what each area of the product keeps and whom it uses.
+   Run `context --task <task>` and `find <words>`. Verify actual uses in the source. A file import alone
+   cannot prove a call. Check that a new abstraction serves a demonstrated need.
 4. Judge each item of the review that the request names, one by one.
 5. Answer in the form below: the table of the items, the notes, and the review mark.
 
@@ -102,9 +103,9 @@ you need not judge each item again:
 ## A quick task
 
 `akasha status <task>` shows `quick` and a change digest. A quick task has no preview of the result and no plan: the
-change is already in the work copy, and `impact.md` in its records tells each changed file, which screens use it, and
-why no other screen changes. Akasha already made sure that the change adds and deletes no file and touches no file
-that other areas import. You find what that examination cannot see:
+change is already in the work copy. `impact.md` may be generated from the diff and static imports. Verify any new
+test exercises the edited code. Look for indirect uses, duplicate logic and a simpler existing public entry.
+A new responsibility, a changed business rule or a wider impact requires an upgrade.
 
 1. Read `impact.md`, then the change, as for the review of a result.
 2. For each changed file, search who uses it in ways that an import does not show: a setting key, a CSS class, a

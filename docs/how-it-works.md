@@ -2,12 +2,13 @@
 
 ## The principle
 
-The person who asks for a change decides what to make. They decide it once, at the start, on a preview that
-specifies it: the look (a mockup of the screen, or a diagram of the flow and the data), each value from data with its
-source and formula, and each rule with an example. The AI asks only what changes the result and what it cannot
-decide; it proposes the rest in the preview, where the person checks it. The person does not dictate formulas or
-edge cases. The AI does everything after that. Another AI checks its plan before the build and its result after
-the build, in place of a person. Machines check the result. GitHub merges it.
+Start from the code and decisions the team already has. `akasha context` and `akasha start` share a bounded
+view of rules, definitions, decisions, entries and tests. `akasha find` expands that view. A matching name
+is a lead. Check the contract, actual usage and a test before extending code.
+
+The default CLI chooses the workflow from the proposed files. A new screen, structure or business decision needs
+the full workflow. Use `--full` for semantic changes that the paths cannot reveal. Only an explicit policy can
+waive both the individual approval and review. The following approval and review details describe full tasks.
 
 One question decides each rule of Akasha: may this change go into the default branch? A person cannot read each
 change, and an AI cannot vouch for its own work, so a machine answers it, in four parts and in this order of weight.
@@ -285,22 +286,27 @@ does what the title says, and nothing more), Q2 Reach (it reaches no other scree
 
 ## The notes between the steps
 
-The work of a task runs in three steps: the preview, the plan, and the build. An agent reads its whole conversation
-again at each call, so an agent that goes on from one step to the next pays for the guides and the code of the first
-step at each call of the last one. So each step runs in a new context, and what a step found is in a file: `notes.md`
-in the records of the task.
+Small changes stay with one worker until the change requires the full workflow. A full task starts a fresh
+worker for each stage, including after an upgrade. Plan-only workflows skip the preview stage. Reuse the same
+worker for repairs within a stage. The agent engine starts workers following the instructions in the skill
+or repository. Akasha checks the handoffs and gates. The session that talks to the person keeps the approvals.
 
-- Each step ends with its own part of the notes: `## Preview`, `## Plan`, or `## Build`. A part has seven fields:
+For a large build, work in the order of the reviewed plan. Give each independent block its own worker.
+`akasha split` isolates disjoint scopes. The main session runs `akasha join` before the combined checks,
+Build handoff and review. `akasha context --task <task>` focuses on the next unfinished step of the build.
+An explicit `--scope` selects the files of an assigned block. Verify the step against the plan and its tests.
 
-  | Field | What it holds |
-  |:--|:--|
-  | Facts | What the step found in the code, each fact with its file and line (`path:line`) |
-  | Decisions | What it decided, each way that it did not take, and why not |
-  | Next | Where the next step works: each file with its lines, in the order of the work |
-  | Examples | The existing code whose form the next step follows, with its file and line |
-  | Traps | What it tried and what did not work, and what breaks when it changes |
-  | Not verified | What is still a guess. The next step verifies it first |
-  | Commands | The commands of the checks and the tests, with what they print when they pass |
+`akasha handoff` keeps the current commit and check status with the task. Both `akasha resume` and
+`akasha status <task> --resume` refresh the context. The latest checked part contributes at most 600 of
+the 2,000 characters in the context view. It points back to the record when more detail is needed.
+
+Each stage adds a short part under `## Preview`, `## Plan` or `## Build`. Older seven-field notes still work.
+
+| Required field | What to hand off |
+|:--|:--|
+| Facts | Evidence with file and line (`path:line`) or a source URL |
+| Decisions | The choice and its reason |
+| Next | Next action or test, including anything still unverified |
 
 - `akasha notes <task>` examines the part of the step that ends: each field is there (`none` for a field with
   nothing), each fact names a file with a line, and each `path:line` of the part is in the work copy. A reference to
@@ -441,20 +447,29 @@ watch still examine each change.
 
 ## A quick task
 
-A typo or one setting needs no preview of the result and no plan. A quick task (`akasha start --quick`) skips them,
-and keeps the review of another AI (not for a change of only text), the approval of the person, the checks, and the
-landing.
+When a specific scope names a small local change, the CLI starts a quick task. It can include one or more
+matching regression tests, for example `src/date.py` and `tests/test_date.py`. A wildcard, unknown scope or
+unclassified file takes the full route. The [quick settings](team-config.md#quick) govern extra file types
+and explicit preauthorization. Passing `--quick` keeps the manual report workflow.
 
-| Part | How it works |
-|:--|:--|
-| What is quick | Akasha decides from what the change touches, not from its size. A quick change only changes existing files: it adds and deletes no file, so a new screen never comes in without a preview. No changed file is a core file (`[core]`): one line of a button that many screens use is not quick, also a new line. It touches no file that only an administrator changes, and no file of `[preview] data`. A file other than code and text matches `[quick] paths` |
-| The same for each person | The administrators and the people of `[team] own_procedure` are free of the core approval, not of these rules: when they need more, they make a full task |
-| The order | The AI makes the change, then writes `impact.md` in the records: each changed file, which screens use it, and why no other screen changes |
-| The review | The akasha-reviewer agent reviews the change with `impact.md`, and finds the users that an import does not show (a setting key, a CSS class, a text key). Its mark holds the digest of the change and of `impact.md`. A change of only text for people (`*.md`, `*.txt`, `*.rst`, `*.adoc`) needs no review: no code reads it, and the person reads all of it in the preview. `impact.md` and the approval of the person are enough |
-| The approval | `akasha preview` makes the preview from the change itself, and the person approves it in the chat as for each task. The approval holds the digest of the change |
-| A later change | A change of the code after the review or the approval needs both again. The landing stops until they hold for the current change |
-| Not quick | `akasha check` fails the check `quick`, and the landing stops. `akasha upgrade <task>` makes it a full task: the change stays, and the person approves a preview first |
-| On GitHub | The server check runs the same rules for each pull request whose records have `impact.md`, and fails the check `quick` when the change is not a quick change. The check of Akasha runs them, also beside the own CI of a team (`[ci] required`). The watch asks for a passed review in the same way as `akasha status`: for each quick task, except one that changed only text for people |
+1. Use the mapped entry and test the change. A quick change can touch up to five files and 120 added plus
+   deleted lines. It cannot delete files or add product files. Protected paths, migrations, registered business
+   implementations and tests, declared screens and data, contracts, public entries and files imported across areas need
+   a full task. A changed mapped public signature, route or new internal dependency also needs a plan.
+2. Run `akasha check`. For automatically selected tasks it writes `impact.md` and `summary.md` from the diff and
+   static import graph. If the change has wider impact it preserves the edits, upgrades to full and stops for
+   the required steps. For manual tasks use `akasha upgrade`. A new untracked test is included in the digest
+   and preview without staging it in the user's index.
+3. For a reviewed quick task the reviewer checks the diff, impact and indirect uses. Only documentation for
+   people skips review. The person approves the exact diff shown by `akasha preview`. Any later edit invalidates
+   the corresponding evidence.
+4. For an explicitly preauthorized routine change the generated report identifies the policy and change digest.
+   The personal approval and review fields stay empty. The local landing, server and watch verify the actual
+   change against the trusted rules. The task still uses its own branch, product checks, CI and the merge queue.
+
+`akasha retro` groups repeated edit failures by path and rule. A proposal needs review before the team adds a
+test, decision or rule. For newer tasks it reports changed files, review rounds, duplicate candidates, declared
+wrappers and median context length. The start-to-merge median appears from three samples per workflow.
 
 ## An agent task
 

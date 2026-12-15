@@ -63,7 +63,7 @@ _KEYS: dict[str, set[str] | None] = {
     "server": {"rules"},
     "core": {"paths", "areas", "used_by"},
     "deploy": {"workflow", "verify"},
-    "quick": {"paths"},
+    "quick": {"paths", "routine"},
     "preview": {"data", "screens", "check", "open"},
     "definitions": {"on"},
     "pins": {"policy"},
@@ -157,6 +157,7 @@ class Team:
     core_areas: tuple[str, ...] = ()         # folder patterns of one feature each, for example "domains/*"
     core_used_by: int = 2                    # a file that so many other areas import is core
     quick_paths: tuple[str, ...] = ()        # files other than code and text that a quick task can change
+    routine_paths: tuple[str, ...] = ()      # small, isolated changes the team explicitly preauthorizes
     data_paths: tuple[str, ...] = ()         # files that make data people see: their task defines its values (spec.py)
     screen_paths: tuple[str, ...] = ()       # files that make a screen: a task without one changes none (screen.py)
     preview_check: str = ""                  # a command of the team that examines a preview before the person sees it
@@ -497,6 +498,7 @@ def team_from(data: dict) -> Team:
         core_areas=tuple(pattern(item.rstrip("/\\")) for item in _strings(core.get("areas", []), "[core] areas")),
         core_used_by=_count(core.get("used_by", 2), "[core] used_by"),
         quick_paths=_patterns(data.get("quick", {}).get("paths", []), "[quick] paths"),
+        routine_paths=_patterns(data.get("quick", {}).get("routine", []), "[quick] routine"),
         data_paths=_patterns(data.get("preview", {}).get("data", []), "[preview] data"),
         screen_paths=_patterns(data.get("preview", {}).get("screens", []), "[preview] screens"),
         preview_check=_text(preview["check"], "[preview] check") if "check" in (preview := data.get("preview", {}))

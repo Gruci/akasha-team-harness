@@ -8,11 +8,67 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from akasha import repo, trace, usage
+from akasha import config, repo, trace, usage
 from akasha.config import LABEL
 from akasha.task import Task, parse_block
 
 MERGED_SHOWN = 50
+
+LESSONS = {
+    "timeout": "Use the existing client with a timeout and test a slow response.",
+    "silent": "Handle the error explicitly and test what the caller sees when it fails.",
+    "function": "Separate responsibilities at the next edit and test each public outcome.",
+    "migration": "Test the migration against existing data and document recovery.",
+    "env": "Keep the setting in the environment template and test missing configuration.",
+    "file": "Identify the owning area and move a separate responsibility behind its entry.",
+}
+
+
+def suggestions(team: config.Team, items: list[dict]) -> list[str]:
+    """Propose a narrow lesson from repeated observations. Never edit a team policy here."""
+    counts = Counter((rule, event["path"]) for event in items if event.get("kind") == "edit_failed"
+                     and event.get("path") for rule in set(event.get("rules") or []))
+    advice = {**LESSONS, **{rule.name: rule.say for rule in team.rules}}
+    result = []
+    for (rule, path), count in counts.most_common(5):
+        if count < 2:
+            break
+        action = advice.get(rule, f"Add a regression case for {rule} and record the approved fix in the area guide.")
+        result.append(f"Proposal for team review · {path} · {rule} ({count} edits) · {action}")
+    return result
+
+
+def workflow(merged: list[tuple[Task, str]]) -> list[str]:
+    """Compare tasks from start to merge, including tasks with no personal approval."""
+    groups: dict[str, list[tuple[dict, float]]] = {}
+    for task, at in merged:
+        data = task.stats
+        try:
+            minutes = (datetime.fromisoformat(at).timestamp() - float(data["started_at"])) / 60
+        except (KeyError, TypeError, ValueError):
+            continue
+        if minutes >= 0:
+            mode = "routine" if task.kind == "quick" and data.get("routine") else task.kind
+            groups.setdefault(mode, []).append((data, minutes))
+    result = []
+    for mode, group in sorted(groups.items()):
+        stats = [data for data, _ in group]
+
+        totals: Counter[str] = Counter()
+        for data in stats:
+            totals.update({key: value for key, value in data.items() if isinstance(value, int)})
+        times = [minutes for _, minutes in group]
+        context = [data["context"] for data in stats if isinstance(data.get("context"), dict)]
+        chars = [c["chars"] for c in context if isinstance(c.get("chars"), int)]
+        candidates = sum(c["candidates"] for c in context if isinstance(c.get("candidates"), int))
+        result.append(f"{mode} · {len(group)} tasks" +
+                      (f" · median start to merge {statistics.median(times):.0f} min" if len(times) >= FEW else "") +
+                      (f" · median context {statistics.median(chars):.0f} chars" if chars else "") +
+                      (f" · {candidates} reuse candidates shown" if candidates else "") +
+                      f" · {totals['files']} files · {totals['review_rounds'] + totals['result_rounds']} review rounds"
+                      f" · {totals['duplicates']} duplicate candidates (peak per task)"
+                      f" · {totals['wraps']} declared wrappers")
+    return result
 
 
 def report(root: Path) -> list[str]:
@@ -33,6 +89,7 @@ def report(root: Path) -> list[str]:
         # A rule that many edits break is a rule that the AI did not know before it wrote: a line for the guides
         lines.append("Rules that an edit broke on this computer, repaired at once: " + ", ".join(
             f"{name} {count}" for name, count in edits.most_common(5)))
+        lines += suggestions(config.load(root), items)
     if blocks:
         lines.append("Stopped actions on this computer: " + "; ".join(f"{count}× {reason}" for reason, count in
                                                                       blocks.most_common(5)))
@@ -55,6 +112,7 @@ def report(root: Path) -> list[str]:
                 f"{name} {count}×" for name, count in on_server.most_common(5)))
         if rounds:
             lines.append(f"Plan reviews: {sum(rounds) / len(rounds):.1f} rounds on average")
+        lines += workflow(found)
         by_version = versions(found)
         if by_version:
             lines.append(by_version)

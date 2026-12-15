@@ -42,13 +42,14 @@ SEEN = config.STATE_DIR / "seen.json"
 # Commands that the agent engine runs without a permission prompt, with the options that each one may have: they
 # change only the task of this person. `check --ci --config`, `resume --force`, and the others ask the person first.
 SAFE_COMMANDS: dict[str, tuple[str, ...]] = {
-    "start": ("--name", "--scope", "--quick", "--no-screen"),
+    "start": ("--name", "--scope", "--quick", "--no-screen", "--full", "--staged"),
     "preview": ("--text", "--no-open", "--check", "--open"), "approve": (), "notes": (),
     "status": ("--review", "--resume", "--brief"),
     "upgrade": (), "split": ("--scope",), "join": ("--keep",),
     "check": ("--only",), "land": ("--wait",), "result": (), "board": ("--scope",), "help": (),
     "handoff": (), "resume": (), "tidy": (), "doctor": (), "version": (), "retro": (), "usage": (),
     # They only read the code
+    "context": ("--scope", "--task"),
     "map": ("--parts", "--addresses", "--definitions", "--report", "--json"), "find": (), "names": ()}
 
 
@@ -258,8 +259,8 @@ def session_start(root: Path, session: str = "", agent: str = "claude", folder: 
         print(f"[AKASHA] This repository does not use Akasha yet. An administrator sets it up with the akasha-setup "
               f"skill.\n{notice}")
         return 0
-    lines = ["[AKASHA] Each change of this repository is an Akasha task. The akasha-build skill gives the steps: the "
-             "person approves a preview, and you do the rest.", notice]
+    lines = [("[AKASHA] Each change of this repository is an Akasha task. Follow the akasha-build skill. "
+              "Use the task status for the required checks, reviews and approvals."), notice]
     if not config.place(root).is_file():
         lines.append(f"[AKASHA] This checkout is older than {branch} on the server. Pull it first: git pull origin "
                      f"{branch}")
@@ -489,12 +490,12 @@ def _early(root: Path, paths: list[Path]) -> list[str]:
             continue
         # The changes of the task only, as `akasha check` counts them
         base = repo.git(tree, "merge-base", "HEAD", f"origin/{repo.default_branch(root)}").stdout.strip() or task.base
-        broke: list[str] = []
         for name in names:
-            broke += product.early(team, tree, base, name, own_records(task))
-        if broke:
-            trace.note(root, "edit_failed", task=task.id, rules=sorted({line.split(" — ")[0] for line in broke}))
-        found += broke
+            broke = product.early(team, tree, base, name, own_records(task))
+            if broke:
+                trace.note(root, "edit_failed", task=task.id, path=name,
+                           rules=sorted({line.split(" — ")[0] for line in broke}))
+                found += broke
     return found
 
 

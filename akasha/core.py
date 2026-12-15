@@ -83,11 +83,13 @@ def _key(path: str) -> str:
     return posixpath.dirname(stem) if posixpath.basename(stem) in ("__init__", "index") else stem
 
 
-def _texts(tree: Path, paths: list[str]) -> dict[str, str]:
+def _texts(tree: Path, paths: list[str], commit: str = "") -> dict[str, str]:
     """The text of each file, without the files larger than BIGGEST. Git gives the files that the work copy did not
     change in one process: on Windows a virus scanner makes each opening of a new file slow."""
-    edited = set(names(tree, "diff", "--name-only", "--no-renames", "HEAD"))
-    edited |= set(names(tree, "ls-files", "--others", "--exclude-standard"))
+    edited = set()
+    if not commit:
+        edited = set(names(tree, "diff", "--name-only", "--no-renames", "HEAD"))
+        edited |= set(names(tree, "ls-files", "--others", "--exclude-standard"))
     texts = {}
     for path in paths:
         file = tree / path
@@ -97,7 +99,7 @@ def _texts(tree: Path, paths: list[str]) -> dict[str, str]:
     if not asked:
         return texts
     done = subprocess.run(["git", "cat-file", "--batch"], cwd=tree, capture_output=True,
-                          input="".join(f"HEAD:{path}\n" for path in asked).encode("utf-8"))
+                          input="".join(f"{commit or 'HEAD'}:{path}\n" for path in asked).encode("utf-8"))
     output, at = done.stdout, 0
     for path in asked:
         end = output.find(b"\n", at)
@@ -113,13 +115,16 @@ def _texts(tree: Path, paths: list[str]) -> dict[str, str]:
     return texts
 
 
-def _aliases(tree: Path) -> list[tuple[str, list[str]]]:
+def _aliases(tree: Path, commit: str = "", listed: set[str] | None = None) -> list[tuple[str, list[str]]]:
     """The import aliases of tsconfig.json and jsconfig.json at the top (compilerOptions.paths): the start of an
     import -> the folders that it stands for. A file that Akasha cannot read gives none."""
     found = []
     for name in ("tsconfig.json", "jsconfig.json"):
+        if listed is not None and name not in listed:
+            continue
         try:
-            text = (tree / name).read_text(encoding="utf-8", errors="replace")
+            text = git(tree, "show", f"{commit}:{name}").stdout if commit else \
+                (tree / name).read_text(encoding="utf-8", errors="replace")
             text = re.sub(r"/\*.*?\*/|^\s*//[^\n]*", "", text, flags=re.S | re.M)       # comments
             options = json.loads(re.sub(r",(\s*[}\]])", r"\1", text)).get("compilerOptions") or {}
         except (OSError, ValueError, AttributeError):
@@ -135,10 +140,11 @@ def _aliases(tree: Path) -> list[tuple[str, list[str]]]:
 class Graph:
     """Which files import each file. Imports by tests do not count: a test is no screen."""
 
-    def __init__(self, tree: Path, base: str, skip: tuple[str, ...] = ()) -> None:
+    def __init__(self, tree: Path, base: str, skip: tuple[str, ...] = (), *, commit: str = "") -> None:
         """`skip`: the folders of the records of the tasks. They hold no code, and the archive grows with each task."""
-        listed = set(paths(tree, skip, others=True))
-        known = listed | set(paths_at(tree, base, skip))                          # also files the task deleted
+        listed = set(paths_at(tree, commit, skip) if commit else paths(tree, skip, others=True))
+        known = listed if commit else listed | set(paths_at(tree, base, skip))    # also files the task deleted
+        self.listed = listed
         self.exact: dict[str, str] = {}
         tails: dict[str, set[str]] = defaultdict(set)
         folders: dict[str, set[str]] = defaultdict(set)
@@ -163,10 +169,10 @@ class Graph:
         unique = {tail: next(iter(paths)) for tail, paths in tails.items() if len(paths) == 1}
         self.tails = {tail: path for tail, path in unique.items() if "/" in tail}
         self.singles = {tail: path for tail, path in unique.items() if "/" not in tail}   # an alias or Python
-        self.aliases = _aliases(tree)
+        self.aliases = _aliases(tree, commit, listed if commit else None)
         self.users: dict[str, set[str]] = defaultdict(set)
         code = sorted(path for path in listed if path.endswith(READ) and not TEST.search(path))
-        for path, text in _texts(tree, code).items():
+        for path, text in _texts(tree, code, commit).items():
             for used in self._imports(path, text):
                 if used != path:
                     self.users[used].add(path)

@@ -17,12 +17,18 @@ DRAFT_TEXT = ("This task is in progress with Akasha. The person who holds it app
 def meta(task: Task) -> list[str]:
     """The lines that tell how the task was approved, reviewed, and checked."""
     lines = []
-    if task.kind == "quick":
-        checked = ("the reviewer examined the change with impact.md" if task.review else
-                   "it changes only text for people, so it needs no review")
-        lines.append("- Kind: quick change — no preview of the result and no plan. It changes only existing files "
-                     f"that no other area uses; {checked}, and the person approved the change itself")
-    if task.kind == "agent":
+    routine = task.kind == "quick" and task.stats.get("routine")
+    if routine:
+        lines.append("- Routine change under the team's [quick] routine policy. CI verifies the diff and impact.md.")
+    elif task.kind == "quick":
+        lines.append("- Kind: quick change · see impact.md")
+        if task.approval:
+            lines.append(f"- Change approved by @{task.approval.get('by', '?')}")
+            if not task.review:
+                lines.append("- A text-only change needs no review.")
+        else:
+            lines.append("- Change approval pending")
+    elif task.kind == "agent":
         lines.append("- Kind: agent task — an agent account worked from the request of a person (request.md), "
                      "without a preview. The person approves the result before the merge")
         lines.append(_result_line(task))
@@ -65,7 +71,7 @@ def meta(task: Task) -> list[str]:
             lines.append(f"- {word} the definitions: {', '.join(f'`{key}`' for key in task.defs[what])}")
     kept = {"quick": "impact, preview, review, summary", "agent": "request, plan, review, result, summary",
             "no-screen": "plan, review, result, summary"}.get(task.kind, "preview, plan, review, result, summary")
-    lines.append(f"- Records: `{records(task)}/` ({kept})")
+    lines.append(f"- Records: `{records(task)}/` ({'impact, summary' if routine else kept})")
     return lines
 
 

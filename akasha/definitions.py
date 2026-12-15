@@ -305,8 +305,8 @@ def touching(items: Iterable[Definition], scope: Iterable[str], title: str,
     """The definitions that a task touches: a planned file is their code, or the title holds their word."""
     scope, low = list(scope), title.lower()
     return [item for item in items
-            if any(word.lower() in low for word in item.words)
-            or any(matches(split(where)[0], pattern) for where in item.implementation + item.entry
+            if any(word and word.lower() in low for word in (item.key, *item.words))
+            or any(matches(split(where)[0], pattern) for where in item.implementation + item.entry + item.tests
                    if not ADDRESS.fullmatch(where) for pattern in scope)]
 
 

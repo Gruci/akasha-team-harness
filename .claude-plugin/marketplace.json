@@ -6,8 +6,8 @@
     {
       "name": "akasha",
       "source": "./",
-      "description": "A person approves a preview; the AI plans, has the plan reviewed by another AI, builds, checks, and lands the change.",
-      "version": "2.3.0"
+      "description": "Akasha helps coding agents reuse existing code and apply team checks and reviews based on the change.",
+      "version": "2.4.0"
     }
   ]
 }

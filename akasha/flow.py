@@ -14,7 +14,7 @@ from pathlib import Path
 from collections.abc import Iterable
 
 from akasha import (VERSION, agent, approval, archive, board, checks, codemap, config, consistency, core, definitions,
-                    evidence, forms, guard, pr, product, quick, repo, review, screen, sheets, spec, told, trace,
+                    evidence, forms, guard, impact, pr, product, quick, repo, review, screen, sheets, spec, told, trace,
                     usage, version, work)
 from akasha import notes as step_notes     # `notes` names the lines that a command gives
 from akasha.config import Team
@@ -214,8 +214,9 @@ def progress_of(root: Path, task: Task, cost: bool = False):
     elif kind == "quick":
         # The review and the approval of a quick task hold the digest of its change and impact.md
         try:
-            there = tree.is_dir() and bool(quick.changes(tree, quick.base(tree), own_records(task)))
-            current = quick.digest(task) if there else ""
+            start = quick.base(tree) if tree.is_dir() else ""
+            quick_files = quick.changes(tree, start, own_records(task)) if start else {}
+            current = quick.digest(task, start) if quick_files else ""
         except (RuntimeError, OSError):
             current = ""
         approved = bool(current) and bool(task.approval) and task.approval.get("change_sha") == current
@@ -252,9 +253,12 @@ def progress_of(root: Path, task: Task, cost: bool = False):
     except (RuntimeError, OSError):
         passed_now = False
     if kind == "quick":
+        routine = bool(current and current == task.stats.get("routine") and passed_now)
         shown = task.status == "preview" and bool(task.shown_at) and bool(current) and not approved \
             and quick.shown_change(task) == current
-        plan_ready, plan_passed = bool(current), bool(current) and quick.reviewed(task, current)
+        plan_ready, plan_passed = bool(current), routine or (bool(current) and quick.reviewed(task, current, quick_files))
+        if routine:
+            kind = "routine"
     else:
         shown = bool(task.shown_at) and bool(current) and task.preview_sha == current and not approved
         plan_ready = forms.written(record(task, PLAN)) and not step_notes.missing(task, "plan")
@@ -309,14 +313,23 @@ def _agent_landing(task: Task) -> str:
 
 def _quick_step(task: Task) -> str:
     tree = Path(task.workcopy)
-    if not quick.changes(tree, quick.base(tree), own_records(task)):
-        return (f"Make the change in {task.workcopy}. A quick change only changes existing files that no other area "
-                "uses.")
-    now = quick.digest(task)
+    start = quick.base(tree)
+    files = quick.changes(tree, start, own_records(task))
+    if not files:
+        return (f"Make the local change in {task.workcopy}. A matching regression test may be added. "
+                f"Run akasha check {task.id} to verify the impact." if task.stats.get("auto") else
+                f"Make the change in {task.workcopy}. Include a matching regression test when needed.")
+    now = quick.digest(task, start)
+    if task.stats.get("auto"):
+        if not now or not task.checks.get("commit") or refuted(task) or \
+                (work.dirty(tree) and not records_only(task)) or task.checks.get("commit") != work.head(tree):
+            return f"Run akasha check {task.id} to verify the impact and update the records."
+        if task.stats.get("routine") == now:
+            return f"Team routine policy applies. Land with akasha land {task.id} --wait 540."
     if not now:
         return (f"Write {records(task)}/{quick.IMPACT}: each changed file, which screens use it, and why no other "
                 "screen changes.")
-    if not quick.reviewed(task, now):
+    if not quick.reviewed(task, now, files):
         return (f"Ask the akasha-reviewer agent to review the change of the quick task {task.id} (change digest "
                 f"{now}), and repair the change until it passes." + review.told(task))
     if not task.approval or task.approval.get("change_sha") != now:
@@ -324,7 +337,7 @@ def _quick_step(task: Task) -> str:
             return (f"Wait for the message of the person. When it approves the change, run `akasha approve "
                     f"{task.id}`; else change it as the person tells.")
         return f"Show the change to the person: `akasha preview {task.id}`, and ask in the chat."
-    if work.dirty(tree) or task.checks.get("commit") != work.head(tree) or refuted(task):
+    if not task.stats.get("auto") and (work.dirty(tree) or task.checks.get("commit") != work.head(tree) or refuted(task)):
         return f"Run `akasha check {task.id}`."
     if not record(task, SUMMARY).is_file():
         return (f"Write {records(task)}/{SUMMARY} (why, what changed, how to undo it when a revert is not enough), "
@@ -345,12 +358,37 @@ def _name_taken(root: Path, task: Task, branch: str, entries: list[board.Entry],
                                f"refs/heads/{task.branch}").returncode == 0
 
 
+def context(root: Path, task: Task, scope: list[str] | None = None) -> list[str]:
+    """Focus a fresh worker on its part or the next unfinished step of the reviewed plan."""
+    from akasha import reuse, steps
+    tree = Path(task.workcopy)
+    notes = step_notes.handoff(task)
+    try:
+        changed = list(quick.changes(tree, quick.base(tree), own_records(task))) if task.base else []
+        title = task.title
+        if not scope and task.notes and step_notes.now(task) == "build":
+            plan = steps.parse(_text(record(task, PLAN)))
+            pending_step = next((step for step, done in steps.progress(plan, tree, changed) if not done), None)
+            if pending_step:
+                scope = pending_step.files + pending_step.tests
+                title = pending_step.title or title
+                notes.append(f"Build {pending_step.id} · {title} · see plan.md for the approved scope and tests")
+        scope = scope or list(dict.fromkeys(changed + task.scope))
+        handoff = task.stats.get("handoff") or {}
+        if handoff.get("commit"):
+            notes.insert(0, f"Handoff at {handoff['commit'][:10]} · {handoff['state']} · {len(changed)} changed files")
+        return reuse.limited(notes + codemap.start_lines(rules(root), tree, root, scope, title))
+    except (RuntimeError, OSError) as error:
+        return reuse.limited(notes + [f"Could not read the code map ({error}). Try akasha map."])
+
+
 def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
-          fast: bool = False, no_screen: bool = False) -> tuple[Task, list[str]]:
+          fast: bool = False, no_screen: bool = False, *, automatic: bool = False) -> tuple[Task, list[str]]:
     """Record a new task: a work copy on a new branch from the latest default branch, and a draft pull request on
     the board. Return the task and the other tasks that plan the same files. `fast` makes a quick task, and
     `no_screen` a task without a screen of an administrator, whose plan the person approves (screen.py). An agent
-    account always makes an agent task, from the last prompt of its session (agent.py)."""
+    account always makes an agent task, from the last prompt of its session (agent.py). The CLI requests automatic
+    selection. Small changes stay with one worker. Each step of a full task has its own context."""
     branch = repo.default_branch(root)
     online = board.available(root)
     if online and repo.fetch(root, branch).returncode:
@@ -368,14 +406,21 @@ def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
         if problem:
             raise ValueError(problem)
     request = _request(root, team, owner, fast)
+    estimate = None
+    if automatic and not (request or fast or no_screen):
+        estimate = impact.assess(team, root, f"origin/{branch}" if online else "HEAD", scope=patterns)
+        fast = not estimate.problems
     task = Task(id=new_id(title, name), title=title.strip(), scope=patterns, records_dir=team.records_dir,
                 stats={"uid": usage.new_uid()},
                 kind="agent" if request else "quick" if fast else screen.KIND if no_screen else "full")
     # For the retro: the Akasha that started the task, and its kind at the start (a quick task can become a full one)
     task.stats["akasha"] = {"started": VERSION, "as": task.kind}
+    task.stats["started_at"] = time.time()
     task.branch = team.branch_prefix + task.id
     task.records_name = task.id
-    task.notes = step_notes.parts(task.kind)          # each step of the work ends with its part of notes.md
+    task.notes = step_notes.parts(task.kind)
+    if estimate and fast:
+        task.stats["auto"] = True
     entries = board.read(root) if online else []
     if entries is None:
         raise RuntimeError("gh cannot read the board. Log in to GitHub: gh auth login. Then do the step again")
@@ -395,12 +440,18 @@ def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
         agent.write_request(task, request)
     save(root, task)
     notes = [f"overlap — {line}" for line in board.overlaps(task, [], entries, team.record_roots)]
+    if estimate:
+        reason = estimate.problems[0] if estimate.problems else "provisional until the checks read the diff"
+        notes.append(f"workflow — {estimate.mode} · {reason}")
+    if task.notes:
+        notes.append("Use a fresh worker per stage · " + " → ".join(task.notes) + " · hand off in notes.md")
     locked = checks.touches(task.scope, checks.locked(team, task.owner))
     if locked:
         notes.append(f"admin only — the task plans {', '.join(locked[:3])}, which only an administrator changes. "
                      f"Plan without it, or ask an administrator: `akasha help {task.id} \"<what the task needs>\"`")
     # A quick task holds for each person: the core of an administrator is no quick change either
-    planned = core.planned(team, path, task.scope) if fast or not core.exempt(team, task.owner) else {}
+    planned = core.planned(team, path, task.scope) if not (fast and estimate) and (
+        fast or not core.exempt(team, task.owner)) else {}
     if planned and fast:
         notes.append(f"not quick — {', '.join(f'{name} ({why})' for name, why in planned.items())}. Other areas use "
                      f"these files: run `akasha upgrade {task.id}` for a full task with a preview and a plan")
@@ -420,7 +471,12 @@ def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
     task.session, task.active_at = approval.session(root, sure=True), time.time()     # the session that starts it
     save(root, task)
     try:                                              # what the repository has, before the AI plans new code
-        notes += codemap.start_lines(team, path, root, task.scope, task.title)
+        shown = codemap.start_lines(team, path, root, task.scope, task.title,
+                                    graph=estimate.graph if estimate else None)
+        notes += shown
+        task.stats["context"] = {"chars": len("\n".join(shown)), "candidates": sum(
+            line.startswith(("registered —", "match —", "nearby —")) for line in shown)}
+        save(root, task)
     except (RuntimeError, OSError) as error:
         notes.append(f"map — Akasha could not read the code ({error}). `akasha map` shows it")
     if online:
@@ -610,12 +666,14 @@ def brief(root: Path, task_id: str) -> str:
     the guides of the team. Long texts stay in the records: it names their path."""
     task, team = load(root, task_id), rules(root)
     sha = review.subject_digest(task)
-    lines = [f"{task.id} · {task.title} · {task.kind} · {task.status}" + (f" · {task.pr}" if task.pr else ""),
+    kind, state = quick.display(task, sha)
+    lines = [f"{task.id} · {task.title} · {kind} · {state}" + (f" · {task.pr}" if task.pr else ""),
              f"work copy: {task.workcopy}", f"records: {Path(task.workcopy) / records(task)}",
              f"next: {next_step(task)}"]
     lines += progress_lines(root, task, cost=True)
     if sha:
-        said = task.review.get("verdict") if task.review.get("plan_sha") == sha else "no review of this version"
+        said = "team routine policy" if task.stats.get("routine") == sha else (
+            task.review.get("verdict") if task.review.get("plan_sha") == sha else "no review of this version")
         lines.append(f"review: {said} · digest {sha}"
                      + (f" · the answer is in {record(task, review.REVIEW)}" if task.review else ""))
     unmarked = review.missed(root, task)
@@ -782,6 +840,8 @@ def approve(root: Path, task_id: str, here: bool = False, **terminal) -> tuple[T
                       f"stopping: run `akasha land {task.id} --wait 540` (shell timeout 600000 ms). A change of the "
                       "code or of summary.md after now needs a new approval.")
     if change:
+        if task.stats.get("auto"):
+            return task, f"Recorded the change approval. {next_step(task)}"
         return task, (f"Recorded the approval of {task.approval['by']}: \"{task.approval['words']}\". Next, without "
                       f"stopping: run `akasha check {task.id}`, write summary.md, check again, and run `akasha land`. "
                       "A change of the code after now needs a new review and a new approval.")
@@ -866,11 +926,27 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
         except RuntimeError as error:
             return checks.Result({UNCHANGED: "FAIL"}, {UNCHANGED: str(error)}), []
         return checks.Result(dict(task.checks.get("status") or {}), {}), notes
-    # What the checks read: the head, and the files of the index. The commit after them holds these, or none is made
-    started, checked = ("", "") if only else (work.head(tree), work.tree_id(tree))
-    before = set(work.untracked(tree))
     # The changes of the task only: after a merge of the default branch, its newer files are not changes of the task
     base = repo.git(tree, "merge-base", "HEAD", f"origin/{repo.default_branch(root)}").stdout.strip() or task.base
+    assessment = None
+    if not only and quick.is_quick(task) and task.stats.get("auto"):
+        assessment = impact.assess(team, tree, base, own_records(task))
+        if assessment.problems:
+            upgrade(root, task.id)
+            why = " · ".join(assessment.problems[:4])
+            return checks.Result({QUICK: "FAIL"}, {QUICK: f"Upgraded to full and kept the edits. {why}. "
+                                 f"Run akasha status {task.id} --brief."}), []
+        if not assessment.files:
+            return checks.Result({QUICK: "FAIL"}, {QUICK: "No product change to check."}), []
+        impact.write(task, assessment)
+        if task.approval and task.approval.get("change_sha") != quick.digest(task, base):
+            task.approval, task.heard, task.status = {}, {}, "preview"
+            task.shown_at, task.shown_in, task.preview_sha = 0.0, "", ""
+            evidence.forget(task)
+        work.add_all(tree)
+    # The passing commit must contain precisely the files the checks read, including generated records.
+    started, checked = ("", "") if only else (work.head(tree), work.tree_id(tree))
+    before = set(work.untracked(tree))
     changed = checks.changed_files(tree, base)
     result = checks.run(checks.ruled_anew(team, task.checks), tree, changed, only, brought=_brought(task, tree))
     advice: list[str] = []
@@ -883,6 +959,8 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
             found = consistency.examine(team, tree, base, root, plan, admin=admin, found_out=held, maps=maps)
             if not only:                              # the board tells the other tasks which definitions it holds
                 task.defs = {key: value for key, value in (("adds", held.added), ("changes", held.changed)) if value}
+                task.stats["duplicates"] = max(held.duplicates, task.stats.get("duplicates", 0))
+                task.stats["wraps"] = held.wraps
         except (RuntimeError, OSError) as error:
             found = ("FAIL", f"Akasha could not compare the code: {error}", [])
         result.status[consistency.CHECK], result.details[consistency.CHECK], advice = found
@@ -903,7 +981,7 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     if moved:
         result.status[checks.FOLDERS], result.details[checks.FOLDERS] = "FAIL", moved
     if quick.is_quick(task) and not only:
-        found = quick.problems(team, tree, base, own=own_records(task))
+        found = assessment.problems if assessment else quick.problems(team, tree, base, own=own_records(task))
         result.status[QUICK] = "FAIL" if found else "PASS"
         result.details[QUICK] = ("this is not a quick change: " + "; ".join(found[:5]) + f". Run `akasha upgrade "
                                  f"{task.id}` for a full task with a preview and a plan") if found else ""
@@ -968,6 +1046,13 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     elif commit:
         task.failures = 0
         task.stats.pop(LAST, None)
+        task.stats["files"] = sum(task_outside(path, own_records(task)) for path in changed)
+        if assessment:
+            task.stats.pop("routine", None)
+            if assessment.routine and assessment.current(record(task, quick.IMPACT)):
+                task.stats["routine"] = quick.digest(task)
+            notes.append(f"workflow — {assessment.mode} · {len(assessment.files)} files · "
+                         f"{assessment.lines} changed lines")
         found = {} if core.exempt(team, me) else {**core.changed(team, tree, base), **sheets.changed(team, tree, base)}
         ruled = checks.computer_rules(team)
         task.checks = {"status": result.status, "commit": commit, "at": time.strftime("%Y-%m-%d %H:%M"),
@@ -1034,7 +1119,9 @@ def failed_line(task: Task) -> str:
 
 def _free(task: Task) -> set[str]:
     """The paths of the records of the task that no check reads (FREE_RECORDS)."""
-    names = FREE_RECORDS + ((quick.IMPACT, PREVIEW) if quick.is_quick(task) else ())
+    names = FREE_RECORDS
+    if quick.is_quick(task):
+        names += (PREVIEW,) if task.stats.get("auto") else (quick.IMPACT, PREVIEW)
     return {f"{folder}/{name}" for folder in own_records(task) for name in names}
 
 
@@ -1242,7 +1329,8 @@ def _link(root: Path, task: Task, session: str) -> tuple[Task, str]:
 def _forms(team: Team, task: Task) -> None:
     """Write the frames of the first records of a new task, by its kind (forms.py)."""
     if quick.is_quick(task):
-        forms.put(record(task, quick.IMPACT), forms.IMPACT)
+        if not task.stats.get("auto"):
+            forms.put(record(task, quick.IMPACT), forms.IMPACT)
     elif task.kind == "full":
         words = []
         if team.definitions_on:
@@ -1427,6 +1515,7 @@ def resume(root: Path, ref: str, force: bool = False) -> tuple[Task, list[str]]:
     save(root, task)
     usage.note_event(root, task, "resumed", stage(task))
     notes = _prepare(team, path)
+    notes += context(root, task)
     if not mine:
         notes.append(f"note — Akasha cannot tell which session this is. Before the first edit: `akasha status "
                      f"{task.id} --resume`")
@@ -1474,10 +1563,17 @@ def upgrade(root: Path, task_id: str) -> Task:
         raise ValueError(f"task {task.id} is {task.status}: it cannot change now")
     task.kind, task.status = "full", "preview"
     task.approval, task.review, task.checks = {}, {}, {}
+    task.stats.pop("routine", None)
+    automatic = task.stats.pop("auto", False)
     task.notes = step_notes.parts(task.kind)
-    step_notes.put(task)
     task.preview_sha, task.shown_at, task.shown_in, task.heard = "", 0.0, "", {}
     record(task, PREVIEW).unlink(missing_ok=True)               # Akasha made it from the change: not a preview
+    if automatic:
+        _forms(rules(root), task)
+        if digest(record(task, SUMMARY)) == task.stats.get("generated", {}).get(SUMMARY):
+            record(task, SUMMARY).unlink()
+    else:
+        step_notes.put(task)
     evidence.forget(task)
     save(root, task)
     trace.note(root, "upgraded", task=task.id)
@@ -1626,6 +1722,9 @@ def handoff(root: Path, task_id: str) -> str:
     work.push(tree, task.branch)
     owner = task.owner
     task.owner, task.checks["handoff"] = "", work.head(tree)
+    task.stats["handoff"] = {"commit": task.checks["handoff"], "state": "checks current" if
+                             task.checks.get("commit") == task.checks["handoff"] and not refuted(task)
+                             else "check the current version"}
     usage.freeze(root, task, usage.HANDOFF)           # the next computer adds its own sums to these
     save(root, task)                                  # tidy ends what is left of a task that this computer handed off
     if not pr.update(root, task) and task.number and board.available(root):
@@ -1633,6 +1732,7 @@ def handoff(root: Path, task_id: str) -> str:
         # CHANGES that is open: without it the handoff does not go on, and the task stays here
         task.owner = owner
         task.checks.pop("handoff")
+        task.stats.pop("handoff", None)
         save(root, task)
         raise RuntimeError(f"GitHub did not take the update of the pull request, so task {task.id} stays on this "
                            f"computer.{pr.refused(root, task)} Run `akasha handoff {task.id}` again")
@@ -1643,6 +1743,7 @@ def handoff(root: Path, task_id: str) -> str:
             # request tells of the handoff already, so the same command again only writes it once more
             task.owner = owner
             task.checks.pop("handoff")
+            task.stats.pop("handoff", None)
             save(root, task)
             raise RuntimeError(f"GitHub did not take @me off pull request #{task.number} "
                                f"({repo.said(freed, 200) or 'gh told no reason'}), so task {task.id} stays on this "

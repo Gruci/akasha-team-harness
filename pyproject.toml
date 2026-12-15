@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "akasha-team-harness"
-version = "2.3.0"
-description = "A light team harness for coding agents: a person approves a preview, and the AI plans, has the plan reviewed by another AI, builds, checks, and lands the change."
+version = "2.4.0"
+description = "Akasha helps coding agents reuse existing code and apply team checks and reviews based on the change."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
@@ -18,4 +18,4 @@ akasha = "akasha.__main__:entry"
 include = ["akasha*"]
 
 [tool.setuptools.package-data]
-akasha = ["packs/*.toml", "templates/*"]
+akasha = ["packs/*.toml", "templates/*", "templates/stages/*.md"]

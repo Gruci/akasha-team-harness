@@ -101,10 +101,12 @@ def _reason(root: Path, slug: str, team: Team, sha: str) -> str:
             return f"pull request #{pull['number']} merged without an approved plan"
         if found:
             return f"pull request #{pull['number']} is a task without a screen, but {found[0]}"
-    if not task.approval:
+    # The evidence check below recomputes eligibility from the commit, independent of PR metadata.
+    routine = task.kind == "quick" and team.routine_paths and task.stats.get("routine")
+    if not task.approval and not routine:
         return f"pull request #{pull['number']} merged without an approved preview"
     text_only = task.kind == "quick" and quick.text_only(changed, own)
-    if task.review.get("verdict") != "PASS" and not text_only:
+    if task.review.get("verdict") != "PASS" and not text_only and not routine:
         return f"pull request #{pull['number']} merged without a passed plan review"
     missing = _evidence(root, team, sha, changed, task, author)
     if missing:

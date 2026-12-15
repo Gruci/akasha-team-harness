@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from akasha import checks, config, quick, review, screen
+from akasha import checks, config, impact, quick, review, screen
 from akasha.config import Team
 from akasha.repo import git, names
 from akasha.task import PLAN, PREVIEW, Task, digest_of, outside, record, record_folders
@@ -234,6 +234,23 @@ def _at(root: Path, commit: str, path: str) -> bool:
     return git(root, "cat-file", "-e", f"{commit}:{path}").returncode == 0
 
 
+def _verified(team: Team, root: Path, start: str, end: str, own: tuple[str, ...], read: Read,
+              facts: Facts, author: str, merged: bool = False) -> str:
+    """A routine report is a claim. Only the policy on the base and the exact commit can verify it."""
+    if facts.kind == "quick" and team.routine_paths and not facts.approval and author not in team.agents:
+        note = (read(quick.IMPACT) or b"").decode("utf-8", errors="replace").replace("\r\n", "\n")
+        if note.startswith(impact.ROUTINE):
+            # Even a CI invocation without --config must not grant authority from a PR's own settings.
+            trusted = config.parse(config.shown(root, start) or "")
+            if not trusted.routine_paths or trusted.routine_paths != team.routine_paths or author in trusted.agents:
+                return "the base branch does not authorize this routine policy"
+            assessed = impact.assess(trusted, root, start, own, end)
+            if not assessed.problems and assessed.routine and note == assessed.report():
+                return ""
+            return "routine policy does not cover this change or its impact report is stale"
+    return problem(team, facts, merged=merged, author=author)
+
+
 def server(team: Team, root: Path, base: str, changed: list[str], author: str = "", head: str = "") -> tuple[str, str]:
     """The evidence check of the server: PASS, FAIL and what to do, or NOT_NEEDED and why."""
     if git(root, "rev-parse", "-q", "--verify", f"{base}^{{commit}}").returncode:
@@ -264,12 +281,12 @@ def server(team: Team, root: Path, base: str, changed: list[str], author: str = 
     if not start:
         return "FAIL", f"git cannot find where the pull request starts from {base}"
     try:
-        facts = from_records(read, task, lambda impact: quick.change_digest(root, start, own, impact),
+        facts = from_records(read, task, lambda impact: quick.change_digest(root, start, own, impact, "HEAD"),
                              quick.text_only(changed, own),
                              result=lambda inputs: review.change_digest(root, start, own, "HEAD", read=inputs))
+        found = _verified(team, root, start, "HEAD", own, read, facts, author)
     except RuntimeError as error:
         return "FAIL", str(error)
-    found = problem(team, facts, author=author)
     if found:
         return "FAIL", found
     locked = checks.locked_files(team, author, changed, own) if author else []
@@ -300,7 +317,7 @@ def merged(team: Team, root: Path, commit: str, changed: list[str], task: Task, 
         facts = from_records(read, name, lambda impact: quick.change_digest(root, f"{commit}^1", own, impact, commit),
                              quick.text_only(changed, own), task.approval.get("source") == "result",
                              lambda inputs: review.change_digest(root, f"{commit}^1", own, commit, read=inputs))
+        return _verified(team, root, f"{commit}^1", commit, own, read, facts, author, merged=True)
     except RuntimeError as error:
         return str(error)
-    return problem(team, facts, merged=True, author=author)
 

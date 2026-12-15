@@ -161,6 +161,11 @@ def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool) -> tuple
     problem = work.restore(tree)
     if problem:
         return BLOCKED, [problem]
+    if quick.is_quick(task) and work.head(tree) != checked:
+        # The default branch may have added an importer, a definition or a stronger policy.
+        problem = quick.missing(rules(root), task)
+        if problem:
+            return BLOCKED, [problem]
     failed = _computer_checks(root, task, tree, checked)
     if failed:
         return failed

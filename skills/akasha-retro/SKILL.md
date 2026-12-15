@@ -15,8 +15,10 @@ with the administrator in their language.
    main session, and what one repair of each kind costs (of the preview, the plan, the checks, the result, the
    landing). `akasha usage <task>` shows one task of this computer by phase, with each repair. A phase that costs
    much, or a repair that comes often, is a problem to find the cause of, like a check that fails often.
-2. For each repeated problem, find the cause in the records of the tasks (the records folder, by default
-   `.docs/tasks/<task>/`) and in the code.
+2. Review each proposed lesson against current code. Check the example, owner and test with `akasha context`.
+   The counts describe observations. A matching name or a declared wrapper alone cannot demonstrate reuse.
+   Prefer one executable regression test or an existing rule. Keep a decision and its reason in the area's
+   `decisions` only when another worker will need it. Never promote a proposal without team review.
 3. Tell the administrator, in simple words, which problem repeats and what one check would stop it before the merge.
    Take the lightest form that stops it:
    - A wrong line that a pattern can find (a table that the code reads without its view, a client that the code

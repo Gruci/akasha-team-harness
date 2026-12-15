@@ -76,7 +76,8 @@ PLAN = """\
 
 <!-- A few lines: what the change does and why this way. Then the facts that the steps stand on, each with its file
      and line: how the code and the data work now, each caller and reader of what will change, and what `akasha map`
-     and `akasha find <words>` showed of code that exists. Use that code: do not write it a second time. -->
+     and `akasha find <words>` showed. Cite the existing entry and a test or use. Reuse it first, extend it for
+     the same responsibility, or explain the smallest new implementation and why the closest match differs. -->
 
 ## Steps
 
@@ -84,8 +85,7 @@ PLAN = """\
      `tests` (the check `scope`): each file of code that the task changes is in a step, and each rule of the preview
      is in a step. A test file needs no step. Nobody marks a step as done: Akasha sees it in the change. `rules`
      holds only the keys of the rules of the preview that the step builds, with a comma between two: Akasha reads
-     no other piece of that line as a key (`csv-filter;` is none). `akasha notes` examines this at the end of the
-     step of the plan, before the review.
+     no other piece of that line as a key (`csv-filter;` is none). Akasha checks the steps before the review.
 
      ### S1 <what the step makes>
      - files: `path/of/file.py`, `path/of/other.py`

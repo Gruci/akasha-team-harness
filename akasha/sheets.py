@@ -45,7 +45,7 @@ from akasha.repo import git, paths, paths_at
 
 AREA_FILE = "area.toml"
 CHECK = "map"                  # the name of the check
-KEYS = ("purpose", "owners", "uses", "contracts", "tables")
+KEYS = ("purpose", "owners", "uses", "contracts", "tables", "decisions")
 TODO = "TODO"
 SHOWN = 8                      # the problems and the notes that the output names
 # The files that count as code for the place of a new folder. The names and the imports are read only of core.READ
@@ -63,6 +63,7 @@ class Sheet:
     contracts: tuple[str, ...] = ()
     tables: tuple[str, ...] = ()
     problem: str = ""              # why the sheet is incorrect, or ""
+    decisions: tuple[str, ...] = ()
 
 
 def place(area: str) -> str:
@@ -83,13 +84,14 @@ def parse(area: str, text: str) -> Sheet:
         if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
             problems.append(f"{key} is a list of text values")
             value = []
-        lists[key] = tuple(item.strip().strip("/") for item in value)
+        lists[key] = tuple(item.strip() if key == "decisions" else item.strip().strip("/") for item in value)
     purpose = data.get("purpose", "")
     purpose = purpose.strip() if isinstance(purpose, str) else ""
     if not purpose or purpose.upper().startswith(TODO) or "\n" in purpose:
         problems.append("purpose is one line that tells what the area keeps")
     return Sheet(area, purpose, tuple(name.lstrip("@").lower() for name in lists["owners"]), lists["uses"],
-                 lists["contracts"], tuple(name.lower() for name in lists["tables"]), "; ".join(problems))
+                 lists["contracts"], tuple(name.lower() for name in lists["tables"]), "; ".join(problems),
+                 lists["decisions"])
 
 
 def areas_of(team: Team, files: list[str]) -> list[str]:
@@ -179,6 +181,7 @@ def data(team: Team, tree: Path, found) -> dict:
                        "entry_says": said, "owners": list(sheet.owners) if sheet else [],
                        "entries": entries, "uses": declared, "observed_uses": observed,
                        "contracts": list(sheet.contracts) if sheet else [],
+                       "decisions": list(sheet.decisions) if sheet else [],
                        "tables": list(sheet.tables) if sheet else [],
                        "problem": sheet.problem if sheet else "",
                        "files": sum(1 for path in files if path.startswith(area + "/") and _code(path)),
@@ -239,6 +242,7 @@ def overview(team: Team, tree: Path, found) -> list[str]:
         if item["tables"]:
             parts.append("writes " + ", ".join(item["tables"]))
         lines.append("  " + " · ".join(parts))
+        lines.extend(f"  decision — {decision}" for decision in item["decisions"])
         if item["problem"]:
             lines.append(f"  the sheet is incorrect: {item['problem']}")
     if held["outside"]:
@@ -270,6 +274,7 @@ def draft(team: Team, tree: Path, found) -> list[str]:
                 f"uses = [{uses}]                # the areas that this code calls, as the imports show now\n"
                 "# owners = []                 # GitHub names\n"
                 "# contracts = []              # files of this area that other parts rely on, for example an API file\n"
+                "# decisions = []              # choice, reason and rejected alternative, when worth keeping\n"
                 "# tables = []                 # the tables that only this area writes\n")
         path = tree / place(item["area"])
         path.write_text(text, encoding="utf-8", newline="\n")

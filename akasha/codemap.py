@@ -86,6 +86,11 @@ def _words(name: str) -> list[str]:
     return [word.lower() for word in WORD.findall(name)]
 
 
+def query_words(text: str) -> list[str]:
+    """Keep non-ASCII words even when a query mixes scripts and camelCase."""
+    return _words(text) + re.findall(r"[^\W_0-9a-zA-Z]+", text.casefold())
+
+
 def _first_line(text: str | None) -> str:
     for line in (text or "").strip().splitlines():
         line = line.strip(" *\t")
@@ -294,7 +299,8 @@ def _restore(data: dict) -> FileMap:
 class Map:
     """The map of a work copy: path -> what the file holds."""
 
-    def __init__(self, tree: Path, team: Team, keep: Path | None = None, commit: str = "") -> None:
+    def __init__(self, tree: Path, team: Team, keep: Path | None = None, commit: str = "",
+                 *, graph: core.Graph | None = None) -> None:
         """`keep`: the main checkout, whose .docs/state holds the copy of the maps. None builds without a copy.
         `commit`: the map of that commit, in place of the work copy: the code that was there before a change."""
         self.tree, self.team, self.commit = tree, team, commit
@@ -308,6 +314,7 @@ class Map:
                 set(names(tree, "ls-files", "--others", "--exclude-standard"))
             staged = names(tree, "ls-files", "-s")
             blobs = {entry.split("\t", 1)[1]: entry.split()[1] for entry in staged if "\t" in entry}
+        self.listed = listed
         listed = [path for path in listed if path.endswith(core.READ) and not core.TEST.search(path)]
         kept = self._kept(keep)
         self.files: dict[str, FileMap] = {}
@@ -329,7 +336,7 @@ class Map:
             self.files[path] = _restore(kept[ids[path]]) if ids[path] in kept else read_file(path, texts[path])
         if keep is not None and missing:
             self._keep(keep, {ids[path]: asdict(found) for path, found in self.files.items() if ids.get(path)})
-        self._graph: core.Graph | None = None
+        self._graph = graph
 
     @staticmethod
     def _kept(keep: Path | None) -> dict:
@@ -352,7 +359,7 @@ class Map:
     @property
     def graph(self) -> core.Graph:
         if self._graph is None:
-            self._graph = core.Graph(self.tree, self.commit or "HEAD", self.team.record_roots)
+            self._graph = core.Graph(self.tree, self.commit or "HEAD", self.team.record_roots, commit=self.commit)
         return self._graph
 
     def area(self, path: str) -> str:
@@ -411,21 +418,23 @@ class Map:
                 found.append((path, len(users), len(areas)))
         return sorted(found, key=lambda item: (-item[2], -item[1], item[0]))
 
-    def find(self, words: list[str]) -> list[tuple[str, Symbol]]:
+    def find(self, words: list[str], prefer: tuple[str, ...] = ()) -> list[tuple[str, Symbol]]:
         """The public names that the words fit best: in the words of the name, the description, the signature, and
         the path."""
-        wanted = [word.lower() for item in words for word in (_words(item) or [item])]
+        wanted = {word for item in words for word in (query_words(item) or [item.lower()])}
         scored = []
         for path, held in self.files.items():
-            folder = set(_words(path))
+            folder = set(query_words(path))
             for symbol in held.symbols:
-                name, doc = set(_words(symbol.name)), symbol.doc.lower()
+                name, doc = set(query_words(symbol.name)), symbol.doc.lower()
                 score = sum(4 * (word in name) + 2 * (word in doc) + (word in folder)
                             + (word in symbol.signature.lower()) for word in wanted)
                 score += 3 * sum(1 for item in words if item.lower() in symbol.name.lower())
                 if score:
                     scored.append((score, path, symbol))
-        scored.sort(key=lambda item: (-item[0], item[1], item[2].line))
+        # Break ties by task scope before limiting results. A common name can occur in hundreds of files.
+        local = {path for path in self.files if any(matches(path, pattern) for pattern in prefer)}
+        scored.sort(key=lambda item: (-item[0], item[1] not in local, item[1], item[2].line))
         return [(path, symbol) for _score, path, symbol in scored[:FOUND]]
 
 
@@ -501,7 +510,7 @@ def _same_address(route: str, text: str) -> bool:
 
 
 def line_of(path: str, symbol: Symbol, folder: str = "") -> str:
-    shown = posixpath.relpath(path, folder) if folder else path
+    shown = posixpath.relpath(path, folder) if folder and path != folder else path
     return f"{shown}:{symbol.line} {symbol.name}{symbol.signature}" + (f" — {symbol.doc}" if symbol.doc else "")
 
 
@@ -593,30 +602,19 @@ def usual_words(found: Map, area: str) -> list[str]:
     return lines
 
 
-def _definition_lines(team: Team, tree: Path, scope: list[str], title: str) -> list[str]:
-    """The definitions of the team that the task touches: its planned files are their code, or its title holds
-    their word."""
-    from akasha import definitions
-    if not team.definitions_on:
-        return []
-    try:
-        items = definitions.parse(definitions.place(tree).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
-    return [definitions.line_of(item) for item in definitions.touching(items, scope, title, matches)]
-
-
 def _sheet_lines(team: Team, tree: Path, found: Map, scope: list[str]) -> list[str]:
     """The place of the task on the map of the product: the sheet of each area of the scope, and where the whole
     map is. [] before the map is drawn."""
     from akasha import sheets
-    skip = team.record_roots + (team.work_dir,)
-    files = paths(tree, skip, others=True)
+    files = found.listed
     if not sheets.drawn(team, files):
         return []
-    held, areas = sheets.read(team, tree, files), sheets.areas_of(team, files)
+    selected = _areas_of(found, scope)
+    needed = {sheets.place(area) for area in selected}
+    held = sheets.read(team, tree, [path for path in files if path in needed])
+    areas = sheets.areas_of(team, files)
     lines = []
-    for area in _areas_of(found, scope):
+    for area in selected:
         sheet = held.get(area)
         if sheet is None:
             lines.append(f"area — {area}: not on the map. New code goes into the area that keeps that work: `akasha "
@@ -625,25 +623,39 @@ def _sheet_lines(team: Team, tree: Path, found: Map, scope: list[str]) -> list[s
         uses = ", ".join(sheets.short(sheets.resolve(name, areas) or name, areas) for name in sheet.uses) or "none"
         lines.append(f"area — {area}: {sheet.purpose} · uses {uses}"
                      + (f" · writes {', '.join(sheet.tables)}" if sheet.tables else ""))
+        lines += [f"decision — {area} · {' '.join(item.split())}" for item in sheet.decisions]
     return lines + ["area — `akasha map` shows the whole map: each area with what it keeps. Code that belongs to "
                     "another area goes there, and a use of an area that the sheet does not name needs its name in "
                     "`uses`"]
 
 
-def start_lines(team: Team, tree: Path, keep: Path | None, scope: list[str], title: str = "") -> list[str]:
+def start_lines(team: Team, tree: Path, keep: Path | None, scope: list[str], title: str = "",
+                *, graph: core.Graph | None = None) -> list[str]:
     """What `akasha start` shows about the code, in this order: what to follow first (the guides of the team, the
     rules for names), then the code as it is now (the names of nearby code, the map, the shared components)."""
-    from akasha import naming
-    found = Map(tree, team, keep)
-    files = [path for path in found.files if any(matches(path, item) for item in scope)] + list(scope)
+    from akasha import definitions, naming, reuse
+    found = Map(tree, team, keep, graph=graph)
+    items = reuse.related(found, scope, title)
+    targets = scope or [definitions.split(ref)[0] for item in items for ref in item.implementation]
+    if not targets and title:
+        targets = list(dict.fromkeys(path for path, _ in found.find(title.split())[:3]))
+    files = [path for path in found.listed if any(matches(path, item) for item in targets)] + list(targets)
     guides = list(dict.fromkeys(item for step in ("plan", "build") for item in team.guides.get(step, ())))
     lines = [f"guides — {' · '.join(guides)}"] if guides else []
+    lines += reuse.guidance(found, files)
+    lines += [f"definition — {definitions.line_of(item)}" for item in items]
+    lines += _sheet_lines(team, tree, found, targets)
     lines += naming.lines(files)
-    lines += _sheet_lines(team, tree, found, scope)
-    lines += [f"definition — {line}" for line in _definition_lines(team, tree, scope, title)]
-    for area in _areas_of(found, scope):
-        lines += [f"names — {line}" for line in usual_words(found, area)]
-    lines += shown_map(found, scope)
+    areas = _areas_of(found, targets)
+    compact = sum(len(held.symbols) for area in areas for held in found.under(area).values()) > 10
+    if title or compact:
+        lines += reuse.suggestions(found, title, targets, items)
+    for area in areas[:2]:
+        lines += [f"names — {line}" for line in usual_words(found, area)[:1 if compact else 3]]
+    if compact:
+        lines.append("map — akasha map <folder> shows all names · akasha find <words> expands matches")
+    elif not (title and len(areas) == 1 and areas[0] in found.files):
+        lines += shown_map(found, targets)
     screens = [path for path in files if path.endswith((".tsx", ".jsx"))
                or any(matches(path, item) for item in team.screen_paths)]
     parts = found.shared_parts()[:5] if screens else []
@@ -651,4 +663,4 @@ def start_lines(team: Team, tree: Path, keep: Path | None, scope: list[str], tit
         lines.append("parts — found: " + " · ".join(f"{path} ({users} files in {areas} other areas import this "
                                                     "file)" for path, users, areas in parts)
                      + ". The count is how far a change reaches, not a model to follow")
-    return lines
+    return reuse.limited(lines)

@@ -2,3 +2,4 @@
 .docs/state/
 /.python
 .claude/worktrees/
+/dist/

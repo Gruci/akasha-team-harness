@@ -6,11 +6,10 @@
 
 <h3>Your whole team can build with AI,<br>without the product drifting.</h3>
 
-When people who don't code build with AI on their own, the product drifts:<br>
-odd results, and changes nobody asked for.<br>
-With Akasha, each person approves one preview, and only that gets built, under your team's rules.
+Every AI session can find the team's decisions and use existing code.<br>
+Small fixes stay short. Changes that affect other features get a closer review.
 
-<img src="https://img.shields.io/badge/version-2.3.0-7c3aed" alt="Version 2.3.0">
+<img src="https://img.shields.io/badge/version-2.4.0-7c3aed" alt="Version 2.4.0">
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license"></a>
 <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 or later">
 <img src="https://img.shields.io/badge/engines-Claude%20Code%20%C2%B7%20Codex-111827" alt="Engines: Claude Code and Codex">
@@ -73,14 +72,38 @@ Approve it in your own words, in any language, or tell what to change.<br>
 The AI does the rest, and tells you when the change is merged and when it is live.
 
 > **NOTE:** Python 3.11 or later (the hooks find it as `py -3`, `python3`, or `python`), git, GitHub, and the GitHub
-> CLI `gh`. Codex also needs `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.3.0"` in that Python
+> CLI `gh`. Codex also needs `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.0"` in that Python
 > once (on Windows `py -3 -m pip install …`). After that a session start of Codex installs the version of the team by itself.
 
 * * *
 
 ## Under the Hood
 
-Each task goes through six steps, and many tasks go through them at once:
+### Starting a change in 2.4.0
+
+`akasha start` surfaces relevant rules, business definitions, public entries, importers and tests.
+Reuse an existing entry first. Extend it when the new case serves the same responsibility. Add local code when
+the behavior really differs. For example, a monthly fee display can call the existing fee calculation and check
+its examples before rendering a value.
+
+```sh
+akasha context "monthly fee" --scope domains/billing/fee.py
+akasha find fee
+akasha start "Fix a typo" --scope docs/help.md
+```
+
+| Actual change | Workflow |
+|:--|:--|
+| Small change covered by the team's `[quick] routine` policy | Build → check → land. No personal approval is recorded |
+| Local fix in one area | Build → check → review and approve the diff → land. Human-readable documentation alone skips the review |
+| Screen, business rule, shared entry, new structure or uncertain impact | Use the full workflow below |
+
+The routine list starts empty. Small changes have at most five files and 120 added plus deleted lines.
+A matching regression test can accompany the fix. If `check` detects wider impact, an automatically classified
+task switches to the full process and keeps the edits. Select `--full` up front for a new decision. Every path
+keeps the isolated work copy, checks on the latest branch and the merge queue.
+
+### Full workflow
 
 | Step | Who | Gate |
 |:--|:--|:--|
@@ -99,11 +122,12 @@ The hooks hold the AI on these steps.
 - They stop a force push, a push to the default branch, and a merge by hand.
 - The same rules hold for a session in another folder that changes this repository or uses `git -C`.
 
-Before the AI writes new code, `akasha start` shows it what the repository has: the guides of the team, the rules
-for names, the public names of the code near the task, and the definitions that the task touches. In Claude Code
-the work runs in agents of its own, a new one for each step, and the reviews in another, so a long task does not
-fill the conversation with the person. Each step leaves notes with the file and the line of what it found, and the
-next step starts from them, not from the code again.
+One worker handles a small change. Full tasks use a fresh worker for preview, plan and build, including when a
+quick task grows. Each stage hands off facts, decisions and next actions. Large builds can use `split` for
+independent blocks with disjoint files, then `join` for combined checks. Both `--full` and `--staged` request
+the full workflow.
+`akasha status <task> --resume` refreshes the context. Keep a choice and its reason in the optional `decisions`
+list of the existing `area.toml`. `akasha retro` proposes lessons for team review when mistakes repeat.
 
 The rules are outside the agent engine: in the commands, in two hooks of git, and on the server. An engine that
 reads no instruction of Akasha still meets them, and so does a person in a terminal.
@@ -240,6 +264,7 @@ person can tune the harness freely.
 
 | Version | Changes |
 |:--|:--|
+| **v2.4.0** | Focused context, reuse guidance, impact-based workflows, short handoffs between stages and lessons for review |
 | **v2.3.0** | A pass of the checks holds for exactly the files of its commit, and a review for exactly what it read |
 | **v2.2.0** | The rules of one file right after each edit, and the rules of a team as tables of `akasha.toml` |
 | **v2.1.1** | Minor bug fixes of 2.1.0 |

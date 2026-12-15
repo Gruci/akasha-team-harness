@@ -38,9 +38,11 @@ def _parser() -> argparse.ArgumentParser:
     start.add_argument("title")
     start.add_argument("--name", default="", help="a short name of the task: a to z, 0 to 9, and -")
     start.add_argument("--scope", nargs="*", default=[], help="the file patterns that the task plans to change")
-    start.add_argument("--quick", action="store_true",
-                       help="a quick task: a small change of existing files that no other area uses")
-    start.add_argument("--no-screen", action="store_true",
+    mode = start.add_mutually_exclusive_group()
+    mode.add_argument("--quick", action="store_true", help="explicit quick task with a manual impact report")
+    mode.add_argument("--full", "--staged", action="store_true",
+                      help="require separate preview, plan and build steps with handoffs and independent reviews")
+    mode.add_argument("--no-screen", action="store_true",
                        help="an administrator: a task without a screen, whose plan the person approves")
     upgrade = commands.add_parser("upgrade", help="make a quick task a full task with a preview and a plan")
     upgrade.add_argument("task")
@@ -121,6 +123,10 @@ def _parser() -> argparse.ArgumentParser:
                            help="each address of the server, its handler, and the screens that use it")
     finding = commands.add_parser("find", help="search the names and the descriptions of the code")
     finding.add_argument("words", nargs="+")
+    context = commands.add_parser("context", help="show relevant rules, decisions, definitions, code and tests")
+    context.add_argument("title", nargs="?", default="")
+    context.add_argument("--scope", nargs="+", default=[])
+    context.add_argument("--task", default="", help="use the title and work copy of a local task")
     naming = commands.add_parser("names", help="the rules for names: the whole card, or one language")
     naming.add_argument("language", nargs="?", default="")
     commands.add_parser("tidy", help="remove the work copies of the merged tasks")
@@ -163,6 +169,11 @@ def _map(root: Path, args) -> list[str]:
     from akasha import definitions, sheets
     # A draft is of this checkout: an administrator names the areas in its akasha.toml and draws the map in one task
     team = config.load(here) if args.command == "map" and args.draft else flow.rules(root)
+    if args.command == "context":
+        if args.task:
+            return flow.context(root, load(root, args.task), [config.pattern(p) for p in args.scope])
+        return codemap.start_lines(team, here, root, [config.pattern(p) for p in args.scope], args.title) or \
+            ["No matches. Try akasha map or a narrower --scope."]
     found = codemap.Map(here, team, root)
     if args.command == "map" and args.draft:
         if not team.core_areas:
@@ -175,17 +186,13 @@ def _map(root: Path, args) -> list[str]:
             ["each area has a sheet already: `akasha map` shows the map"])
     if args.command == "map" and args.json:
         return [sheets.as_json(team, here, found)]
+    if args.command == "find":
+        from akasha import reuse
+        return reuse.search(found, args.words)
     try:
         listed = definitions.parse(definitions.place(here).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         listed = []
-    if args.command == "find":
-        hits = found.find(args.words)
-        words = [word.lower() for word in args.words]
-        named = [f"definition — {definitions.line_of(item)}" for item in listed
-                 if any(word in " ".join((item.key, *item.words)).lower() for word in words)]
-        return named + [codemap.line_of(path, symbol) for path, symbol in hits] or \
-            [f"no public name fits {' '.join(args.words)}"]
     if args.definitions:
         return [definitions.line_of(item) for item in listed] or \
             [f"no definition in {definitions.FILE}" if flow.rules(root).definitions_on else
@@ -207,13 +214,15 @@ def _map(root: Path, args) -> list[str]:
 
 
 def _status(root: Path, task_id: str | None) -> int:
+    from akasha import quick
     tasks = [load(root, task_id)] if task_id else all_local(root)
     if not tasks:
         print("No task on this computer. `akasha board` shows the open tasks of the team.")
     for task in tasks:
         plan = flow.review.subject_digest(task)
+        kind, state = quick.display(task, plan)
         what = "change digest" if task.kind == "quick" else "plan digest"
-        print(f"{task.id} · {task.title} · {task.status}" + (f" · {task.kind}" if task.kind != "full" else "")
+        print(f"{task.id} · {task.title} · {state}" + (f" · {kind}" if kind != "full" else "")
               + (f" · {task.pr}" if task.pr else ""))
         print(f"  work copy: {task.workcopy} · records: {records(task)}/" + (f" · {what}: {plan}" if plan else ""))
         print(f"  next: {flow.next_step(task)}")
@@ -279,12 +288,12 @@ def main(argv: list[str] | None = None) -> int:
         from akasha import naming
         print(naming.of_language(args.language) if args.language else naming.card())
         return 0
-    if args.command in ("map", "find"):
-        for line in _map(root, args):
-            print(line)
+    if args.command in ("map", "find", "context"):
+        print("\n".join(_map(root, args)))
         return 0
     if args.command == "start":
-        task, notes = flow.start(root, args.title, args.name, tuple(args.scope), args.quick, args.no_screen)
+        task, notes = flow.start(root, args.title, args.name, tuple(args.scope), args.quick, args.no_screen,
+                                 automatic=not (args.full or args.no_screen or args.quick))
         print(f"Task {task.id}: {task.title}\n  work copy: {task.workcopy}\n  records: {records(task)}/"
               + (f"\n  board: {task.pr}" if task.pr else ""))
         print("\n".join(f"  {line}" for line in notes))
@@ -346,6 +355,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("name the task: akasha status <task> --resume")
             _task, message = flow.take(root, args.task, here=args.here)
             print(message)
+            print("\n".join(flow.context(root, _task)))
             return 0
         if args.brief:
             if not args.task:

@@ -23,5 +23,6 @@ in their language and in simple words. The session start notice gives the Akasha
 3. Run `akasha doctor` again until each line is OK.
 4. Tell the person how to work, in three lines:
    - Say what you want to make or change, in your own words.
-   - The AI shows a preview in the browser. Say in your own words that it is right, or tell what to change.
+   - For a new decision, check the preview in the browser. For a small fix, check the diff when asked.
+     Tell the AI in your own words what you approve or what should change. The team may preauthorize routine edits.
    - The AI does the rest. It tells you when the change is merged, and when the deployment of the team put it live.
