@@ -262,9 +262,13 @@ person can tune the harness freely.
 
 ## Changelog
 
+**[v2.4.0](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.4.0)** · Focused context, reuse guidance, impact-based workflows, short handoffs between stages and lessons for review
+
+<details>
+<summary>Previous versions</summary>
+
 | Version | Changes |
 |:--|:--|
-| **v2.4.0** | Focused context, reuse guidance, impact-based workflows, short handoffs between stages and lessons for review |
 | **v2.3.0** | A pass of the checks holds for exactly the files of its commit, and a review for exactly what it read |
 | **v2.2.0** | The rules of one file right after each edit, and the rules of a team as tables of `akasha.toml` |
 | **v2.1.1** | Minor bug fixes of 2.1.0 |
@@ -332,7 +336,9 @@ What changes for a team:
 - The worker could not write `summary.md`. The main session writes it
 </details>
 
-Earlier versions: [Releases](https://github.com/Gruci/akasha-team-harness/releases)
+[All releases](https://github.com/Gruci/akasha-team-harness/releases)
+
+</details>
 
 * * *
 

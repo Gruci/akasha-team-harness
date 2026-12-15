@@ -260,9 +260,13 @@ domains/catalog — 상품과 가격을 보관한다
 
 ## 변경 이력
 
+**[v2.4.0](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.4.0)** · 요청별 맥락과 재사용 안내, 변경 영향에 따른 절차, 단계별 짧은 인수인계, 반복 실수 개선안
+
+<details>
+<summary>이전 버전 변경 이력</summary>
+
 | 버전 | 변경 내용 |
 |:--|:--|
-| **v2.4.0** | 요청별 맥락과 재사용 안내, 변경 영향에 따른 절차, 단계별 짧은 인수인계, 반복 실수 개선안 |
 | **v2.3.0** | 검사의 통과는 그 커밋의 파일에만, 리뷰의 통과는 리뷰가 읽은 것에만 유효 |
 | **v2.2.0** | 파일을 고친 직후 그 파일의 규칙 검사, `akasha.toml` 에 표로 적는 팀 규칙 |
 | **v2.1.1** | 2.1.0 마이너 버그 수정 |
@@ -332,7 +336,9 @@ domains/catalog — 상품과 가격을 보관한다
 
 </details>
 
-이전 버전: [Releases](https://github.com/Gruci/akasha-team-harness/releases)
+[전체 릴리스](https://github.com/Gruci/akasha-team-harness/releases)
+
+</details>
 
 * * *
 
