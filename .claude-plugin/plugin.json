@@ -1,6 +1,6 @@
 {
   "name": "akasha",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "Akasha helps coding agents reuse existing code and apply team checks and reviews based on the change.",
   "author": {"name": "Daehyun Kim", "url": "https://github.com/Gruci"},
   "homepage": "https://github.com/Gruci/akasha-team-harness",

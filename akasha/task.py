@@ -32,7 +32,7 @@ TASK_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
 # This computer and this session only: never on GitHub
 LOCAL_ONLY = ("workcopy", "shown_in", "heard", "parts", "session", "active_at")
 REVIEW_LOCAL = ("plan", "rows")     # the plan and the rows that the last review read: too long for the PR body
-APPROVAL_LOCAL = ("words",)         # the words of the approval stay on this computer: GitHub names who and when
+APPROVAL_LOCAL = ("words", "group_reply")   # the message and local retry token stay on this computer
 BLOCK = re.compile(r"<!-- akasha:task (\{.*?\}) -->", re.S)
 # A folder of the archive: YYYY-MM-DD-<task>, or YYYY-MM-DD.<number>-<task> when that day already has the name.
 # The number stands with the date, so that the name after the date is the task, also for a task "fix-2"

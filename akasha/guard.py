@@ -225,7 +225,8 @@ def _part_reason(path: Path, task: Task, part: dict, gate: Callable[[Task], str]
     if any(matches(relative, item) for item in locked):
         return (f"Akasha stopped this edit: only an administrator changes {relative}. Leave it out of task {task.id}, "
                 f"or ask an administrator: `akasha help {task.id} \"<what the task needs there>\"`.")
-    missing = gate(task)
+    from akasha import decisions
+    missing = gate(task) or decisions.outside_approval(task, relative)
     if missing:
         return f"Akasha stopped this edit: task {task.id} is not ready to build. {missing}"
     scope = part.get("scope") or []
@@ -284,7 +285,8 @@ def check_edit(path: Path, root: Path, tasks: list[Task], set_up: bool, gate: Ca
             return (f"Akasha stopped this edit: only an administrator changes {relative} (the rules of Akasha, the "
                     f"GitHub files, or a risky part such as the database or the deployment). Leave it out of task "
                     f"{task.id}, or ask an administrator: `akasha help {task.id} \"<what the task needs there>\"`.")
-        missing = gate(task)
+        from akasha import decisions
+        missing = gate(task) or decisions.outside_approval(task, relative)
         return (f"Akasha stopped this edit: task {task.id} is not ready to build. {missing}") if missing else None
     if own:
         return None

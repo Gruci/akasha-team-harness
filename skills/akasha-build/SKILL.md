@@ -19,7 +19,10 @@ Check for an existing task for the same change before starting another.
    implementation and explain the difference. Avoid speculative abstractions and duplicate business logic.
 4. Ask only for missing decisions that affect the outcome. Verify values and expected results at the source.
 5. When approval is required, only a message typed by the person approves. Never approve for the person.
-   Show changed decisions again. A routine policy is a team setting and records no personal approval.
+   If several tasks wait, use `akasha ask <task> [<task> ...]` before asking about one or a group in chat.
+   Ask once. Progress updates and worker notifications never need the same question. After approval, continue
+   through reviews, checks, repairs and landing. Ask again only if the approved scope or subject changes.
+   Team routine policy records no personal approval.
 6. Edit only in the task work copy. Run `akasha check`, follow the requested reviews and run `akasha land`.
    Never merge manually, force a push, change .docs/state or weaken a check. Use `akasha help` for admin work.
 
@@ -48,20 +51,38 @@ independent reviewer the task, work copy, command and digest. It checks the sour
   Repair each CHANGES item and request a fresh verdict. Review the result against the approved inputs.
 - Start a new worker for each step that requires notes. Pass the task ID, stage, work copy and command.
   The worker reads `akasha context --task <task>` and validates its short handoff with `akasha notes <task>`.
-  Use `akasha status <task> --resume` when the main session changes.
+  Use `akasha status <task> --resume` only when the person asks to continue the task in this session.
 - For a large build, assign each independent block of the reviewed plan to a fresh worker. Use `akasha split
   <task> <part> --scope <files>` for disjoint files. Give each worker its part's work copy and scope. Join with
   `akasha join <task>` before the combined checks, Build notes and review. Keep dependent steps in plan order.
 - Tell the person about meaningful changes of stage, decisions and blockers. Use the progress lines when asked.
   Administrator accounts can discuss technical choices. Keep routine implementation decisions with the worker.
 
+## Approvals in chat
+
+If several tasks wait in the same session, first ensure each selected version has been shown with
+`akasha preview <task>`. Run `akasha ask server batch` to ask once about those two tasks. Only after the
+person agrees to both, run `akasha approve server batch`. Use `akasha ask server` to select just the server.
+Use a new `ask` for a different set. Never infer a target from timing or treat a partial reply as consent
+to the group. Answer questions and revise as requested. Neither request counts as approval. If Akasha cannot
+identify the session, show and approve one task at a time. Keep agent results and terminal approvals separate.
+
+Keep an approved preview stable. Choose the implementation and fix discrepancies against the approved
+layout, interactions, values and examples yourself. Verify the result. If the intended user experience,
+permissions, data handling or agreed risks must change, explain the specific difference before proceeding.
+
+For `--no-screen`, put behavior, data examples, public effects, permissions and external transfers in
+`## Decisions` above `## Approach`. Name each administrator-only file explicitly under files or tests.
+Keep implementation details in `## Approach` and `## Steps`. Have each changed plan reviewed. If the
+approval still holds, continue without asking again. Follow status for older plans and team versions.
+
 ## Explicit modes
 
 - `--quick` keeps the manual impact report. Use `--full` to request the complete preview and review process.
 - **Without a screen** (`akasha start … --no-screen`): only for an administrator, for a change that no screen shows
-  (data, a batch job, an API, a rule, the speed, the docs). The plan is the specification: put the decisions, each
-  value with its source, formula, value now, and check, and each behavior with when, then, and an example at its top.
-  The reviewer reviews it, then the person approves it in the chat (`akasha preview <task>` records what they see).
+  (data, a batch job, an API, a rule, the speed, the docs). Give each value its source, formula, current value
+  and check, and each behavior an example. After plan review, run `akasha preview <task>`. Show the decisions,
+  public changes, risks, rollback, administrator steps and protected files. Ask the person to approve this scope.
 - **Agent task**: when the session start notice says that this account is an agent. A program gives the words of a
   person as prompts, and only your last answer of each turn reaches them. Run `akasha start` in the same turn as the
   request; there is no preview and no question. After the checks of the server, the landing says ASK: run `akasha

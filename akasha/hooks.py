@@ -2,8 +2,8 @@
 end of a subagent, and in Claude Code the end of a turn of the main session.
 
 Exit code 2 stops a tool (before it runs) or sends the message back to the agent engine (after it runs). A notice
-that does not stop the work goes to the agent engine as additional context with exit code 0. The hook at the end of a
-turn answers with a decision: `block` sends its reason to the main session, which continues the turn."""
+that does not stop the work goes to the agent engine as additional context with exit code 0. The main session's
+Stop hook only observes questions. It never continues a turn to request a progress report."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from akasha import (agent, approval, board, checks, config, flow, product, progress, repo, review, secrets, told, trace,
+from akasha import (agent, approval, board, checks, config, flow, product, repo, review, secrets, told, trace,
                     usage, version, work)
 from akasha.checks import matches
 from akasha.guard import check_command, check_edit, folders, harmless
@@ -43,7 +43,7 @@ SEEN = config.STATE_DIR / "seen.json"
 # change only the task of this person. `check --ci --config`, `resume --force`, and the others ask the person first.
 SAFE_COMMANDS: dict[str, tuple[str, ...]] = {
     "start": ("--name", "--scope", "--quick", "--no-screen", "--full", "--staged"),
-    "preview": ("--text", "--no-open", "--check", "--open"), "approve": (), "notes": (),
+    "preview": ("--text", "--no-open", "--check", "--open"), "ask": (), "approve": (), "notes": (),
     "status": ("--review", "--resume", "--brief"),
     "upgrade": (), "split": ("--scope",), "join": ("--keep",),
     "check": ("--only",), "land": ("--wait",), "result": (), "board": ("--scope",), "help": (),
@@ -194,10 +194,9 @@ def _role_lines(root: Path) -> list[str]:
                      "not stop work outside its tasks. Use the akasha-build skill only when the person asks for an "
                      "Akasha task.")
     if me and me in team.admins:
-        lines.append(f"[AKASHA] @{me} is an administrator of this team, a developer. In the akasha-build skill, use "
-                     "the developer mode: talk technically, ask technical questions, and show research.md and "
-                     "plan.md. A task without a screen starts with --no-screen, and the person approves its plan in "
-                     "place of a preview.")
+        lines.append(f"[AKASHA] @{me} is an administrator of this team, a developer. Explain technical details "
+                     "when useful. Resolve implementation details yourself. For --no-screen show the decisions "
+                     "and risks that need approval after the plan review.")
     if lines:
         return lines
     if me and team.admins and me not in team.admins:
@@ -231,16 +230,9 @@ def allowed(line: str) -> bool:
     return all(word in SAFE_COMMANDS[rest[0]] for word in rest[1:] if word.startswith("-"))
 
 
-IDLE_MINUTES = 30              # a task without activity for so long: a new session asks the person about it
-
-
 def _progress_lines(root: Path, task: Task) -> list[str]:
-    """How far a task of this session is, to tell the person in their language when the session starts."""
-    found = flow.progress_lines(root, task)
-    if not found:
-        return []
-    return [f"[AKASHA]   {line.strip()}" for line in found] + [
-        "[AKASHA]   Tell the person these lines of the progress in their language."]
+    """Give the session context for a status request without demanding an extra turn."""
+    return [f"[AKASHA]   {line.strip()}" for line in flow.progress_lines(root, task)]
 
 
 def _step(task: Task, session: str) -> str:
@@ -260,7 +252,8 @@ def session_start(root: Path, session: str = "", agent: str = "claude", folder: 
               f"skill.\n{notice}")
         return 0
     lines = [("[AKASHA] Each change of this repository is an Akasha task. Follow the akasha-build skill. "
-              "Use the task status for the required checks, reviews and approvals."), notice]
+              "Use the task status for the required checks, reviews and approvals. Ask once per decision. "
+              "Never repeat a pending question with progress reports or background notifications."), notice]
     if not config.place(root).is_file():
         lines.append(f"[AKASHA] This checkout is older than {branch} on the server. Pull it first: git pull origin "
                      f"{branch}")
@@ -289,13 +282,9 @@ def session_start(root: Path, session: str = "", agent: str = "claude", folder: 
             whose = (f"another session works on it (last activity {minutes} minutes ago)" if task.session and
                      minutes is not None else "another session holds it" if task.session else
                      "no session holds it")
-            working = task.session and minutes is not None and minutes < IDLE_MINUTES
             lines.append(f"[AKASHA] Task {task.id} ({task.title}) is on this computer, and {whose}. It is not the "
-                         "work of this session. " + (
-                             "Only when the person asks to continue it here: " if working else
-                             "Before you start other work, ask the person in one line: continue it here, cancel it "
-                             f"(`akasha cancel {task.id}`), or leave it. To continue it here: ")
-                         + f"`akasha status {task.id} --resume`.")
+                         "work of this session. Only when the person asks to continue it here, run "
+                         f"`akasha status {task.id} --resume`.")
     lines += _in_time(lambda: _board_lines(root), SESSION_SECONDS,
                       "[AKASHA] GitHub was slow: the board of the team is not shown. `akasha board` shows it.")
     print("\n".join(lines))
@@ -303,42 +292,11 @@ def session_start(root: Path, session: str = "", agent: str = "claude", folder: 
 
 
 def on_stop(root: Path, payload: dict) -> int:
-    """The end of a turn of the main session: when a task of this session waits for the person now, and the session
-    did not tell the person so (told.py), send the lines of its progress back, so that the session gives them
-    before the turn ends. Only the turn of the person stops a turn, once. A stage where the task works stops none:
-    the session gives those lines itself (the skill asks for them), and a turn that the hook stops for each stage
-    reads as a loop (2.0.6 to 2.1.0). The record of the task stays as it is: a command of the task can run at the
-    same time.
-
-    Nothing stops a turn that this hook continued, a task of another session, and an agent task: the relay of an
-    agent account sends the last answer of the turn to the person, and that answer is the text of `akasha result`."""
-    session = str(payload.get("session_id") or "")
-    if not session or payload.get("stop_hook_active"):
+    """Observe the last question for the retro. A progress report never blocks a turn."""
+    try:
+        told.observe(root, str(payload.get("session_id") or ""), str(payload.get("last_assistant_message") or ""))
+    except Exception:     # noqa: BLE001 — a problem measuring questions must never stop work
         return 0
-    last = str(payload.get("last_assistant_message") or "")
-    cards = []
-    for task in all_local(root):
-        ended = task.status in ("merged", "closed") and not task.checks.get("merge")
-        if task.session != session or ended or agent.is_agent(task):
-            continue
-        try:
-            found = flow.progress_of(root, task)
-        except Exception:     # noqa: BLE001 — the progress never stops a turn
-            continue
-        now, before = told.key(found), told.read(root, task.id)
-        if now == before:
-            continue
-        told.write(root, task.id, now)                # before the answer: a stage stops a turn only once
-        # The percent and the bar are the same in each language: an answer that holds them gave the lines
-        given = f"{found.percent}%" in last and progress._bar(found.percent) in last
-        if before is not None and not given and found.state == "person":
-            cards += [line.strip() for line in progress.card(found)]
-    if cards:
-        reason = "\n".join([
-            "[AKASHA] A task waits for the person now, and the person does not know it yet. Tell the person these "
-            "lines of the progress in their language, as they are, then end the turn. When this turn asked the "
-            "person a question, ask it again as the last line.", *cards])
-        print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
     return 0
 
 
@@ -367,6 +325,14 @@ def _agent_account(root: Path) -> bool:
 
 def on_prompt(root: Path, cwd: Path, payload: dict) -> int:
     prompt, session = str(payload.get("prompt") or ""), str(payload.get("session_id") or "")
+    if prompt.lstrip().startswith(approval.AUTOMATIC):
+        # A background completion can start a new turn while another task waits. Neither replace the answer
+        # already received nor repeat the pending question as part of this unrelated update.
+        if any(task.shown_in == session and task.session in ("", session) and task.kind != "agent"
+               for task in approval.waiting(root)):
+            _context("UserPromptSubmit", "[AKASHA] Background update only. Preserve any reply already received. "
+                     "Do not repeat pending approval questions. Continue work that already has approval.")
+        return 0
     if _agent_account(root):
         agent.keep_prompt(root, session, prompt)      # the request of a person, for `akasha start`
     text = "\n".join(line for line in (approval.on_prompt(root, cwd, prompt, session),

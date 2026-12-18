@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from akasha import config, repo, trace, usage
+from akasha import config, repo, told, trace, usage
 from akasha.config import LABEL
 from akasha.task import Task, parse_block
 
@@ -71,9 +71,55 @@ def workflow(merged: list[tuple[Task, str]]) -> list[str]:
     return result
 
 
+def _approval_line(where: str, shown: int, approved: int, reasons: Counter[str]) -> str:
+    parts = ", ".join(f"{told.REASONS[key]} {count}" for key, count in reasons.most_common()
+                      if key in told.REASONS)
+    return (f"Approvals {where} · presentations {shown} · approvals {approved} · reapprovals {reasons.total()}"
+            + (f" ({parts})" if parts else ""))
+
+
+def local_approvals(items: list[dict]) -> list[str]:
+    """A presentation, an explicit selection, a question in chat and a recorded approval are distinct events."""
+    shown = sum(row.get("kind") == "approval_shown" for row in items)
+    approvals = [row for row in items if row.get("kind") == "approval_recorded"]
+    asks = [row for row in items if row.get("kind") == "approval_ask"]
+    questions = Counter(row["fingerprint"] for row in items if row.get("kind") == "approval_question"
+                        and isinstance(row.get("fingerprint"), str))
+    lines = []
+    if shown or approvals:
+        reasons = Counter(row["reason"] for row in approvals
+                          if isinstance(row.get("reason"), str) and row["reason"] in told.REASONS)
+        lines.append(_approval_line("on this computer", shown, len(approvals), reasons))
+    if questions:
+        lines.append(f"While awaiting approval on this computer · closing questions {questions.total()} "
+                     f"· repeated questions {questions.total() - len(questions)}")
+    if asks:
+        suppressed = sum(row.get("repeated") is True for row in asks)
+        lines.append(f"Explicit approval requests on this computer · attempts {len(asks)} "
+                     f"· duplicate requests suppressed {suppressed}")
+    return lines
+
+
+def team_approvals(tasks: list[Task]) -> list[str]:
+    """Only compare tasks carrying approval metrics. Older tasks have unknown counts."""
+    reasons: Counter[str] = Counter()
+    shown = approved = measured = 0
+    for task in tasks:
+        data = task.stats.get("approval_metrics")
+        if not isinstance(data, dict):
+            continue
+        measured += 1
+        shown += data["shown"] if isinstance(data.get("shown"), int) else 0
+        approved += data["approved"] if isinstance(data.get("approved"), int) else 0
+        if isinstance(data.get("reasons"), dict):
+            reasons.update({key: n for key, n in data["reasons"].items()
+                            if key in told.REASONS and isinstance(n, int) and n > 0})
+    return [_approval_line(f"on merged tasks with metrics ({measured})", shown, approved, reasons)] if measured else []
+
+
 def report(root: Path) -> list[str]:
     items = trace.read(root)
-    lines = []
+    lines = local_approvals(items)
     checks = Counter(item.get("check", "") for item in items if item.get("kind") == "check_failed")
     blocks = Counter((item.get("reason") or "")[:90] for item in items if item.get("kind") == "blocked")
     server = Counter(name for item in items if item.get("kind") == "server_check_failed"
@@ -112,6 +158,7 @@ def report(root: Path) -> list[str]:
                 f"{name} {count}×" for name, count in on_server.most_common(5)))
         if rounds:
             lines.append(f"Plan reviews: {sum(rounds) / len(rounds):.1f} rounds on average")
+        lines += team_approvals(tasks)
         lines += workflow(found)
         by_version = versions(found)
         if by_version:

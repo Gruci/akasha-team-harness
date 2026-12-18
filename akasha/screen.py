@@ -5,8 +5,8 @@ Akasha decides it from the files. `[preview] screens` of akasha.toml names the f
 without a screen (`akasha start --no-screen`) plans none of them, and its change touches none (the check `screen`).
 
 The order: the research, the plan, the review of the akasha-reviewer agent, then the approval of the plan by the
-person, then the build. The approval holds the digest of plan.md: a later change of the plan needs the review and the
-approval again.
+person, then the build. A new plan with a Decisions section separates the approval from the review of every
+implementation detail (decisions.py). Older plans retain the whole-file approval.
 
 A teammate approves a preview, as before. The server check examines the same rule on GitHub for each pull request
 whose records hold a plan without a preview, a request, or impact.md, and the watch reports such a task of a person

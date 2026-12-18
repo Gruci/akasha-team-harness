@@ -49,8 +49,12 @@ without the records folder. Read each changed file where you need its surroundin
 | V5 Team | The change follows the rules of the team (`[guides] build` and `[guides] review`). A call to another system has a time limit, a failure is visible and not swallowed, and input from outside is checked where it comes in |
 
 For an agent task, read `request.md` in place of the preview: V1 asks that the result does what the request asks and
-repairs the cause, not only the symptom, and V2 that it does nothing more. For a task without a screen, the top of
-`plan.md` holds the decisions, the values, and the behaviors in place of a preview.
+repairs the cause, not only the symptom, and V2 that it does nothing more.
+
+For a task without a screen, read all of `plan.md`. Check R2 against `## Decisions`, the public changes,
+risks, rollback and administrator actions. Fail R2 if a step adds an effect, permission, external data transfer
+or risk missing from the scope shown to the person, even when the implementation is sound. Verify the actual
+change against those decisions in V1 and V2. If the task requires whole-plan approval, check every section.
 
 ## The verdicts
 

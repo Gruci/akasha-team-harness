@@ -30,6 +30,12 @@ the preview that the person approved (a task without a screen and an agent task 
 shows what each area keeps. New code goes into the area that keeps that work. `<Akasha command> find <words>` shows
 the code that exists: use it, and never write it a second time.
 
+For `--no-screen`, keep `## Decisions` above `## Approach`. Include behavior, data examples, public effects,
+permissions and external transfers. Use the dedicated sections for public changes, risks, rollback and
+administrator actions. List every administrator-only path explicitly under files or tests. Keep implementation
+details in `## Approach` and `## Steps`. Report changes to the approved scope to the main session before
+building them. A plan repair still needs review.
+
 The plan is a work order: its steps tell an AI that never saw this conversation what to build, where, and with what.
 Each rule and each value of the preview is in a step, and each file of code that the task changes is in a step. You do not review your own plan. When the request brings the findings of a
 review, repair the plan for each failed item. Where the team has a reviewer command, run `<Akasha command> review

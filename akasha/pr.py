@@ -33,10 +33,11 @@ def meta(task: Task) -> list[str]:
                      "without a preview. The person approves the result before the merge")
         lines.append(_result_line(task))
     elif task.kind == "no-screen":
+        subject = "Decisions" if task.approval.get("basis") == "decisions" else "Plan"
         lines.append("- Kind: task without a screen — an administrator's change that touches no screen file "
-                     "(`[preview] screens`). The person approves the plan after its review, in place of a preview")
-        lines.append(f"- Plan approved by @{task.approval.get('by', '?')} at {task.approval.get('at', '?')} "
-                     f"(plan `{task.approval.get('plan_sha', '')}`)"
+                     "(`[preview] screens`). The reviewer checks the entire plan.")
+        lines.append(f"- {subject} approved by @{task.approval.get('by', '?')} at {task.approval.get('at', '?')} "
+                     f"({subject.lower()} `{task.approval.get('plan_sha', '')}`)"
                      if task.approval else "- Plan: not approved yet")
     elif task.approval:
         lines.append(f"- Preview approved by @{task.approval.get('by', '?')} at {task.approval.get('at', '?')} "

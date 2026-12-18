@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from akasha import checks, config, impact, quick, review, screen
+from akasha import checks, config, decisions, impact, quick, review, screen
 from akasha.config import Team
 from akasha.repo import git, names
 from akasha.task import PLAN, PREVIEW, Task, digest_of, outside, record, record_folders
@@ -43,6 +43,8 @@ def keep(task: Task) -> None:
     if not subject or not task.workcopy or not task.approval:
         return
     sha = task.approval.get({"preview": "preview_sha", "plan": "plan_sha", "change": "change_sha"}[subject], "")
+    if subject == "plan" and task.approval.get("basis") == "decisions":
+        subject = "decisions"
     path = record(task, APPROVAL)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"schema": 1, "task": task.id, "kind": task.kind, "subject": subject, "digest": sha,
@@ -72,6 +74,7 @@ class Facts:
     result: dict = field(default_factory=dict)    # what result.md tells: the review of the result
     result_now: str = ""               # the digest of the change as the pull request has it
     result_approved: bool = True       # an agent task that merged: the person approved its result
+    plan_data: bytes = b""             # read once, so the human and reviewer checks use the same bytes
 
 
 def _kind(found: set[str]) -> str:
@@ -99,6 +102,7 @@ def from_records(read: Read, task: str, change: Callable[[str], str] | None = No
     return Facts(task=task, kind=kind, approval=approval if isinstance(approval, dict) else {}, review=said,
                  preview=digest_of(records[PREVIEW]) if records[PREVIEW] is not None else "",
                  plan=digest_of(records[PLAN]) if records[PLAN] is not None else "",
+                 plan_data=records[PLAN] or b"",
                  inputs=inputs,
                  change=change(impact) if kind == "quick" and change else "",
                  text_only=text_only, result_approved=result_approved,
@@ -106,7 +110,8 @@ def from_records(read: Read, task: str, change: Callable[[str], str] | None = No
                  result_now=result(inputs) if result and kind in review.RESULT_KINDS else "")
 
 
-def problem(team: Team, facts: Facts, merged: bool = False, author: str = "") -> str:
+def problem(team: Team, facts: Facts, merged: bool = False, author: str = "",
+            changed: Iterable[str] = ()) -> str:
     """Why the task lacks its evidence, or "". `merged`: the watch examines a merged pull request, where an agent
     task also needs its approved result. `author`: the account of the pull request, or "" when the run does not tell
     it; then only the rules that need no author hold."""
@@ -120,6 +125,13 @@ def problem(team: Team, facts: Facts, merged: bool = False, author: str = "") ->
         subject = SUBJECTS[kind]
         now = {"preview": facts.preview, "plan": facts.plan, "change": facts.change}[subject]
         said = facts.approval
+        if kind == "no-screen" and said.get("subject") == "decisions":
+            scope = decisions.extract(facts.plan_data, team)
+            if not scope:
+                return "a decisions approval requires a single nonempty Decisions section in plan.md"
+            if extra := scope.unexpected(team, list(changed)):
+                return f"protected files outside the approved plan: {', '.join(extra[:5])}"
+            subject, now = "decisions", scope.digest
         again = f"show it with `akasha preview {task}`, and run `akasha approve {task}` after the person approved it"
         if not said or said.get("subject") != subject or said.get("task") != task:
             return f"the records hold no approval of the {subject} by the person ({APPROVAL}): {again}"
@@ -235,7 +247,7 @@ def _at(root: Path, commit: str, path: str) -> bool:
 
 
 def _verified(team: Team, root: Path, start: str, end: str, own: tuple[str, ...], read: Read,
-              facts: Facts, author: str, merged: bool = False) -> str:
+              facts: Facts, author: str, changed: list[str], merged: bool = False) -> str:
     """A routine report is a claim. Only the policy on the base and the exact commit can verify it."""
     if facts.kind == "quick" and team.routine_paths and not facts.approval and author not in team.agents:
         note = (read(quick.IMPACT) or b"").decode("utf-8", errors="replace").replace("\r\n", "\n")
@@ -248,7 +260,10 @@ def _verified(team: Team, root: Path, start: str, end: str, own: tuple[str, ...]
             if not assessed.problems and assessed.routine and note == assessed.report():
                 return ""
             return "routine policy does not cover this change or its impact report is stale"
-    return problem(team, facts, merged=merged, author=author)
+    if facts.kind == "no-screen" and facts.approval.get("subject") == "decisions":
+        # Server and watch trust the protected paths of the base, never a PR's new policy.
+        team = config.parse(config.shown(root, start) or "")
+    return problem(team, facts, merged=merged, author=author, changed=(p for p in changed if outside(p, own)))
 
 
 def server(team: Team, root: Path, base: str, changed: list[str], author: str = "", head: str = "") -> tuple[str, str]:
@@ -284,7 +299,7 @@ def server(team: Team, root: Path, base: str, changed: list[str], author: str = 
         facts = from_records(read, task, lambda impact: quick.change_digest(root, start, own, impact, "HEAD"),
                              quick.text_only(changed, own),
                              result=lambda inputs: review.change_digest(root, start, own, "HEAD", read=inputs))
-        found = _verified(team, root, start, "HEAD", own, read, facts, author)
+        found = _verified(team, root, start, "HEAD", own, read, facts, author, changed)
     except RuntimeError as error:
         return "FAIL", str(error)
     if found:
@@ -317,7 +332,7 @@ def merged(team: Team, root: Path, commit: str, changed: list[str], task: Task, 
         facts = from_records(read, name, lambda impact: quick.change_digest(root, f"{commit}^1", own, impact, commit),
                              quick.text_only(changed, own), task.approval.get("source") == "result",
                              lambda inputs: review.change_digest(root, f"{commit}^1", own, commit, read=inputs))
-        return _verified(team, root, f"{commit}^1", commit, own, read, facts, author, merged=True)
+        return _verified(team, root, f"{commit}^1", commit, own, read, facts, author, changed, merged=True)
     except RuntimeError as error:
         return str(error)
 

@@ -1,58 +1,107 @@
-"""What the main session told the person of the progress of a task: the stage and the state that it gave last.
+"""Observe requests and approvals without initiating a conversation or granting permission.
 
-The skill asks the main session for the four lines of the progress each time the stage changes (progress.py). A text
-in a skill stops nothing, so the hook at the end of a turn (hooks.on_stop) compares the stage of each task of the
-session with the one here. When it differs, the hook keeps the new one. When the task waits for the person at the
-new stage, the hook also sends the lines back to the session, which then gives them to the person before the turn
-ends. No other stage stops a turn.
-
-The stage is in a file of its own, one for each task, and not in the record of the task. The hook runs at the end of
-each turn, also while a command or a worker of the same task writes that record: a second writer of the record would
-lose their change. The file is on this computer only: the next computer of a task starts with nothing told."""
+The commands own the task and save its aggregate approval counts. A Stop hook can run at the
+same time as another command, so it only appends a fingerprint to the local trace. It never
+writes a task, stores message text, or asks the agent to continue a turn.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import hashlib
+import re
 from pathlib import Path
 
+from akasha import trace, usage
 from akasha.config import STATE_DIR
-from akasha.repo import write_whole
 from akasha.task import Task
 
-
-def _place(root: Path, task_id: str) -> Path:
-    return root / STATE_DIR / "told" / f"{task_id}.txt"
-
-
-def key(found) -> str:
-    """The stage and the state of a progress (progress.Progress) in one word: `build|work`. The steps of the plan
-    that are done and the number of a repair are not in it: they change in most turns of a build."""
-    return f"{found.stage}|{found.state}"
-
-
-def read(root: Path, task_id: str) -> str | None:
-    """The stage that the session told last, or None when nothing is kept: a task that an Akasha before 2.0.6
-    started, or one that came from another computer."""
-    try:
-        return _place(root, task_id).read_text(encoding="utf-8").strip()
-    except OSError:
-        return None
+REASONS = {
+    "preview": "preview changed",
+    "decisions": "decisions or risks changed",
+    "plan": "legacy plan changed",
+    "quick": "quick change or impact changed",
+    "agent": "agent result changed",
+    "workflow": "approval subject changed",
+    "same": "same version",
+    "unknown": "older approval without a version",
+}
 
 
-def write(root: Path, task_id: str, told: str) -> None:
-    place = _place(root, task_id)
-    place.parent.mkdir(parents=True, exist_ok=True)
-    write_whole(place, told + "\n")
+def _metrics(task: Task) -> dict:
+    """Bad optional telemetry in a restored task must never prevent a real decision."""
+    data = task.stats.get("approval_metrics")
+    if not isinstance(data, dict):
+        data = task.stats["approval_metrics"] = {}
+    for key in ("shown", "approved"):
+        if not isinstance(data.get(key), int):
+            data[key] = 0
+    return data
 
 
-def start(root: Path, task: Task, progress: Callable[[], object]) -> None:
-    """Keep the stage of a task that starts now, so that its first new stage is told. A failure never stops the
-    start: without the file, the first end of a turn keeps the stage and tells nothing."""
-    try:
-        write(root, task.id, key(progress()))
-    except Exception:     # noqa: BLE001 — the progress is no part of the start
-        pass
+def shown(root: Path, task: Task) -> None:
+    """A presentation can be revised or handed off before any answer. Count it apart from approvals."""
+    metrics = _metrics(task)
+    metrics["shown"] += 1
+    if task.stats.get("approved_first") and not metrics.get("last"):
+        metrics["last"] = "unknown"        # an earlier release recorded only the first approval's time
+    trace.note(root, "approval_shown", task=task.id)
+
+
+def approved(root: Path, task: Task) -> None:
+    """Count an actual approval once and explain why a second approval was taken."""
+    metrics = _metrics(task)
+    subject = {"full": "preview", "no-screen": "decisions" if task.stats.get("shown_decisions") else "plan"}.get(
+        task.kind, task.kind)
+    reason = ""
+    last = metrics.get("last")
+    if last:
+        if last == "unknown":
+            reason = "unknown"
+        elif last != subject:
+            reason = "workflow"
+        elif metrics.get("digest") == task.preview_sha:
+            reason = "same"
+        else:
+            reason = subject
+        counts = metrics.get("reasons")
+        if not isinstance(counts, dict):
+            counts = metrics["reasons"] = {}
+        counts[reason] = counts[reason] + 1 if isinstance(counts.get(reason), int) else 1
+    metrics.update(approved=metrics["approved"] + 1, last=subject, digest=task.preview_sha)
+    trace.note(root, "approval_recorded", task=task.id, reason=reason)
+
+
+def ask(root: Path, tasks: list[Task], repeated: bool) -> None:
+    """An explicit selection is one request, even when several tasks share it."""
+    trace.note(root, "approval_ask", tasks=len(tasks), repeated=repeated)
+
+
+def observe(root: Path, session: str, message: str) -> None:
+    """Match a repeated closing question only within a single pending decision in this session.
+
+    This measures observable repeats, without guessing the intent of a paraphrase. The status lines
+    preceding the question may vary. Ambiguous parallel requests cannot be attributed to a task.
+    """
+    if not session or not message.strip():
+        return
+    line = message.strip().splitlines()[-1]
+    question = re.split(r"(?<=[.!。！])\s+", line)[-1].strip(" *_`>#\t")
+    if not re.search(r"[?？؟]", question):
+        return
+    from akasha import approval, questions
+
+    tasks = questions.selected(root, session)
+    if not tasks:
+        tasks = [task for task in approval.waiting(root) if task.shown_in == session]
+        if len(tasks) != 1:
+            return
+    if any(task.kind == "agent" or task.session not in ("", session) for task in tasks):
+        return
+    versions = sorted((usage.key(task), task.kind, task.preview_sha, task.shown_at) for task in tasks)
+    data = (session, versions, " ".join(question.split()))
+    trace.note(root, "approval_question", fingerprint=hashlib.sha256(repr(data).encode()).hexdigest()[:32])
 
 
 def forget(root: Path, task_id: str) -> None:
-    _place(root, task_id).unlink(missing_ok=True)
+    """Clean up progress markers kept by versions through 2.4.0."""
+    (root / STATE_DIR / "told" / f"{task_id}.txt").unlink(missing_ok=True)

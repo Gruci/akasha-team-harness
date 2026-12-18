@@ -183,7 +183,7 @@ that others install. Do not choose versions for the team, and do not make a lock
 The definitions and the boundaries stay off. `akasha map --report` shows what Akasha observes: read it with the
 administrator, who decides what becomes a rule. Do not turn an observation into a rule yourself: the direction
 of the imports of today is not the right structure for that reason. Each decision is a task of an administrator
-without a screen, whose plan the person approves.
+without a screen. The person approves the scope after AI review of the plan.
 
 ## Later changes of the rules
 

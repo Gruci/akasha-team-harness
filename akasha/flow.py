@@ -14,7 +14,7 @@ from pathlib import Path
 from collections.abc import Iterable
 
 from akasha import (VERSION, agent, approval, archive, board, checks, codemap, config, consistency, core, definitions,
-                    evidence, forms, guard, impact, pr, product, quick, repo, review, screen, sheets, spec, told, trace,
+                    decisions, evidence, forms, guard, impact, pr, product, quick, repo, review, screen, sheets, spec, told, trace,
                     usage, version, work)
 from akasha import notes as step_notes     # `notes` names the lines that a command gives
 from akasha.config import Team
@@ -56,6 +56,10 @@ def gate(task: Task) -> str:
     if screen.is_no_screen(task):
         return _plan_step(task)
     if task.status == "preview" or not task.approval:
+        if task.shown_at and task.preview_sha and time.time() - task.shown_at <= approval.MAX_AGE and \
+                digest(record(task, PREVIEW)) == task.preview_sha:
+            return ("The person did not approve its preview yet. Wait for their reply. "
+                    "Do not repeat the question or show this version again on progress or worker updates.")
         return (f"The person did not approve its preview yet. Write the preview at {records(task)}/{PREVIEW}, "
                 f"show it with `akasha preview {task.id}`, and ask the person in the chat. When their own message "
                 f"approves it, run `akasha approve {task.id}` (an answer in a choice tool such as AskUserQuestion is "
@@ -87,8 +91,7 @@ def _unreviewed(task: Task) -> str:
 
 
 def _plan_step(task: Task) -> str:
-    """What a task without a screen still needs before the build, or "": the review of its plan, then the approval
-    of that plan by the person. A change of the plan after the approval needs both again."""
+    """Review all plan changes. Only a change of what the person approved asks them again."""
     missing = _unreviewed(task)
     if missing:
         return missing
@@ -100,8 +103,9 @@ def _plan_step(task: Task) -> str:
                 "person in the chat.")
     if time.time() - task.shown_at > approval.MAX_AGE:
         return f"The person saw the plan more than a day ago. Show it again: `akasha preview {task.id}`."
-    return (f"Wait for the message of the person. When it approves the plan, run `akasha approve {task.id}`; else "
-            "change the plan as the person tells, and ask the akasha-reviewer agent again.")
+    return (f"Wait for the message of the person. Do not repeat the question on progress or worker updates. "
+            f"When it approves the plan, run `akasha approve {task.id}`. Answer questions without changing the "
+            "plan. Review requested changes again.")
 
 
 def stage(task: Task, reviews: bool = False) -> str:
@@ -147,8 +151,9 @@ def next_step(task: Task) -> str:
             return f"Show the preview: `akasha preview {task.id}`."
         if time.time() - task.shown_at > approval.MAX_AGE:
             return f"The person saw the preview more than a day ago. Show it again: `akasha preview {task.id}`."
-        return (f"Wait for the message of the person. When it approves the preview, run `akasha approve {task.id}`; "
-                "else change the preview as the person tells.")
+        return (f"Wait for the message of the person. Do not repeat the question on progress or worker updates. "
+                f"When it approves the preview, run `akasha approve {task.id}`. Answer questions without changing "
+                "the preview. Revise it only for requested changes.")
     missing = gate(task)
     if missing:
         return missing
@@ -334,8 +339,8 @@ def _quick_step(task: Task) -> str:
                 f"{now}), and repair the change until it passes." + review.told(task))
     if not task.approval or task.approval.get("change_sha") != now:
         if task.status == "preview" and task.shown_at and quick.shown_change(task) == now:
-            return (f"Wait for the message of the person. When it approves the change, run `akasha approve "
-                    f"{task.id}`; else change it as the person tells.")
+            return (f"Wait for the message of the person. Do not repeat the question on progress or worker updates. "
+                    f"When it approves the change, run `akasha approve {task.id}`; else change it as the person tells.")
         return f"Show the change to the person: `akasha preview {task.id}`, and ask in the chat."
     if not task.stats.get("auto") and (work.dirty(tree) or task.checks.get("commit") != work.head(tree) or refuted(task)):
         return f"Run `akasha check {task.id}`."
@@ -415,6 +420,9 @@ def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
                 kind="agent" if request else "quick" if fast else screen.KIND if no_screen else "full")
     # For the retro: the Akasha that started the task, and its kind at the start (a quick task can become a full one)
     task.stats["akasha"] = {"started": VERSION, "as": task.kind}
+    # A 2.4.0 server only understands whole-plan approvals. Keep active tasks on their original policy.
+    if no_screen and (not team.version or version.number(team.version) >= (2, 4, 1)):
+        task.stats["separate_decisions"] = True
     task.stats["started_at"] = time.time()
     task.branch = team.branch_prefix + task.id
     task.records_name = task.id
@@ -504,7 +512,6 @@ def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
                          f"the state of the task.{pr.refused(root, task)} The next step writes it again")
         board.forget(root)
     usage.note_event(root, task, "start", stage(task), task_kind=kind_of(task))
-    told.start(root, task, lambda: progress_of(root, task))
     return task, notes + _prepare(team, path)        # after the pull request: a slow setup does not lose the task
 
 
@@ -609,7 +616,7 @@ def preview(root: Path, task_id: str, text: str = "", show: bool = True, again: 
         raise ValueError(lacks)
     opener, tree = rules(root).preview_open, Path(task.workcopy)
     sha, session = digest(path), approval.session(root)
-    if _seen(task, sha, session):
+    if _seen(task, sha, session) or (task.status == "approved" and task.approval.get("preview_sha") == sha):
         if again and show:
             return task, (f"Opened {path} again {_open(opener, path, tree)}. It is the version that the person "
                           f"already saw. next: {next_step(task)}")
@@ -623,7 +630,10 @@ def preview(root: Path, task_id: str, text: str = "", show: bool = True, again: 
     # Claude Code gives its commands the session: only a message of that session, after now, approves this preview
     task.preview_sha, task.shown_at, task.shown_in = sha, time.time(), session
     task.heard = {}
+    told.shown(root, task)
     save(root, task)
+    from akasha import questions
+    questions.presented(root, task)
     usage.note_event(root, task, "shown", stage(task) if changed else None, digest=sha)
     if board.available(root) and task.number:
         # Only a record: no run of the CI. The push of the landing runs it
@@ -636,7 +646,8 @@ def preview(root: Path, task_id: str, text: str = "", show: bool = True, again: 
     where = _open(opener, path, tree) if show else "without a window (--no-open)"
     renewed = " The preview changed after the approval, so the person approves it again." if changed else ""
     return task, (f"Showed {path} {where}.{renewed} Akasha opened it for the person: open it nowhere else, and do "
-                  "not show this version again. Tell the person in simple words what they see, and ask them "
+                  "not show this version again. If several tasks wait, bind the question with `akasha ask <task> ...` "
+                  "first. Tell the person in simple words what they see, and ask them "
                   "in plain chat whether to build it like this, or what to change. When their own message approves "
                   f"it, run `akasha approve {task.id}`. Do not ask with AskUserQuestion or another choice tool: only a "
                   "message that the person types counts. After a repair of the preview, examine it with `akasha "
@@ -734,21 +745,31 @@ def _examine_preview(root: Path, task: Task, path: Path) -> None:
 
 
 def _show_plan(root: Path, task: Task) -> tuple[Task, str]:
-    """Show the plan of a task without a screen to the person, after the akasha-reviewer agent passed it. A plan
-    that changed after an approval needs a new approval."""
+    """Show exactly the part of the reviewed plan the person decides."""
     if not review.passed(task):
         raise ValueError("the akasha-reviewer agent did not pass this version of the plan yet. " + _unreviewed(task))
     lacks = step_notes.missing(task, "plan")
     if lacks:
         raise ValueError(lacks)
-    sha = review.plan_digest(task)
-    changed = bool(task.approval) and task.approval.get("plan_sha") != sha
-    if changed or not task.approval:
-        task.approval, task.status = {}, "preview"
-        evidence.forget(task)
-    task.preview_sha, task.shown_at, task.shown_in = sha, time.time(), approval.session(root)
+    scope = decisions.current(task)
+    sha = scope.digest if scope else digest(record(task, PLAN))
+    if not sha:
+        raise ValueError("the plan is missing")
+    if task.approval.get("plan_sha") == sha:
+        return task, f"The current plan is covered by the existing approval. Do not ask again. next: {next_step(task)}"
+    session = approval.session(root)
+    if _seen(task, sha, session):
+        return task, f"The person has already seen this version. Keep their reply. next: {next_step(task)}"
+    changed = bool(task.approval)
+    task.approval, task.status = {}, "preview"
+    evidence.forget(task)
+    task.stats["shown_decisions"] = bool(scope)
+    task.preview_sha, task.shown_at, task.shown_in = sha, time.time(), session
     task.heard = {}
+    told.shown(root, task)
     save(root, task)
+    from akasha import questions
+    questions.presented(root, task)
     usage.note_event(root, task, "shown", digest=sha)
     if board.available(root) and task.number:
         work.commit(Path(task.workcopy), f"akasha: plan of {task.title} [skip ci]")
@@ -757,10 +778,18 @@ def _show_plan(root: Path, task: Task) -> tuple[Task, str]:
         except RuntimeError:
             pass                                      # the next push sends it
         pr.update(root, task)
+    if scope:
+        files = ", ".join(scope.protected) or "none"
+        prompt = ("Show only the changed decisions or risks and ask once for approval of that change."
+                  if changed else "Show the decisions, risks and protected files in plain chat. Ask once for approval.")
+        return task, (f"Reviewed plan: {record(task, PLAN)}. {prompt} After a clear reply run "
+                      f"`akasha approve {task.id}`. For multiple pending tasks, bind the intended question first "
+                      f"with `akasha ask <task> ...`.\n{scope.text}\nProtected files: {files}")
     again = " The plan changed after the approval, so the person approves it again." if changed else ""
     return task, (f"The plan {record(task, PLAN)} passed the review.{again} Show it to the person in the chat: the "
                   "approach, each step with its files and its tests, the risks, and how to undo it when a revert "
-                  "is not enough, with the path of plan.md. Then ask in plain chat whether to build it like this, or "
+                  "is not enough, with the path of plan.md. If several tasks wait, bind the question with "
+                  "`akasha ask <task> ...` first. Then ask in plain chat whether to build it like this, or "
                   "what to change. "
                   f"When their own message approves it, run `akasha approve {task.id}`. Do not ask with "
                   "AskUserQuestion or another choice tool: only a message that the person types counts.")
@@ -773,6 +802,8 @@ def _subject(task: Task) -> tuple[str, Path, str]:
     if agent.is_agent(task):
         return "the result", record(task, SUMMARY), agent.digest(task)
     if screen.is_no_screen(task):
+        if scope := decisions.current(task):
+            return "the decisions, risks and protected files in the plan", record(task, PLAN), scope.digest
         return "the plan", record(task, PLAN), review.plan_digest(task)
     return "the preview", record(task, PREVIEW), digest(record(task, PREVIEW))
 
@@ -803,38 +834,54 @@ def confirm_here(task: Task, ask=input, shown=print, terminal=None) -> None:
         raise ValueError(f"{what} changed while you read it: no approval. Look at it again")
 
 
-def approve(root: Path, task_id: str, here: bool = False, **terminal) -> tuple[Task, str]:
-    """Record the approval of the person from their last message after the preview, in this session. `here`: the
-    person approves in their own terminal (confirm_here), for an agent engine without a hook for their words."""
-    task = load(root, task_id)
-    if here:
-        confirm_here(task, **terminal)
+def _approval_subject(task: Task) -> tuple[str, str]:
+    """Check what is eligible now. A quick task also approves the change behind the preview."""
     change = quick.digest(task) if quick.is_quick(task) else ""
     if quick.is_quick(task) and (not change or quick.shown_change(task) != change):
         raise ValueError(f"the change moved after the person saw it. Show it again with `akasha preview {task.id}` "
                          "and ask again")
+    if change and not quick.reviewed(task, change):
+        raise ValueError(f"the change of {task.id} needs its review before approval")
     outcome = agent.digest(task) if agent.is_agent(task) else ""
     if screen.is_no_screen(task):
         if not review.passed(task):
             raise ValueError("the plan changed after its review. " + _unreviewed(task))
         outcome = review.plan_digest(task)
-    problem = approval.approve(root, task, approval.session(root), outcome, typed=here)
-    if problem:
-        raise ValueError(problem)
-    if change:
-        task.approval["change_sha"] = change
-        save(root, task)
-    evidence.keep(task)                               # the server reads the approval from the records
-    usage.note_event(root, task, "approved", stage(task))
-    if task.kind == "full":                           # the frame of the next step: the plan
+    return change, outcome
+
+
+def _publish_approval(root: Path, task: Task) -> None:
+    """Finish an existing local approval. A grouped retry can repeat these writes without a second decision."""
+    evidence.keep(task)
+    if task.kind == "full":
         forms.put(record(task, PLAN), forms.PLAN)
     if board.available(root) and task.number:
-        pr.update(root, task)
+        if not pr.update(root, task) and task.approval.get("group_reply"):
+            raise RuntimeError(f"could not update pull request #{task.number}")
+    usage.note_event(root, task, "approved", stage(task))
+
+
+def approve(root: Path, task_id: str, here: bool = False, *, session_id: str | None = None,
+            group: dict | None = None, **terminal) -> tuple[Task, str]:
+    """Record the approval of the person from their last message after the preview, in this session. `here`: the
+    person approves in their own terminal (confirm_here), for an agent engine without a hook for their words."""
+    task = load(root, task_id)
+    if here:
+        confirm_here(task, **terminal)
+    change, outcome = _approval_subject(task)
+    session = approval.session(root, sure=True) if session_id is None else session_id
+    problem = approval.approve(root, task, session, outcome, typed=here, group=group, change=change)
+    if problem:
+        raise ValueError(problem)
+    _publish_approval(root, task)
     if screen.is_no_screen(task):
+        renewal = ("Review implementation changes again without asking the person. Only changes to decisions, "
+                   "risks, other approved sections or protected files need their approval."
+                   if task.approval.get("basis") == "decisions" else
+                   "A change of the plan after now needs a new review and a new approval.")
         return task, (f"Recorded the approval of the plan by {task.approval['by']}: \"{task.approval['words']}\". "
                       "Next, without stopping: build each step of the plan, run `akasha check`, ask the "
-                      "akasha-reviewer agent to review the result, write summary.md, and run `akasha land`. A change "
-                      "of the plan after now needs a new review and a new approval.")
+                      f"akasha-reviewer agent to review the result, write summary.md, and run `akasha land`. {renewal}")
     if outcome:
         return task, (f"Recorded the approval of {task.approval['by']}: \"{task.approval['words']}\". Next, without "
                       f"stopping: run `akasha land {task.id} --wait 540` (shell timeout 600000 ms). A change of the "
@@ -866,6 +913,7 @@ def result(root: Path, task_id: str) -> str:
         raise ValueError(f"the landing did not ask for this work yet. Run `akasha land {task.id} --wait 540`: it asks "
                          "when the checks of GitHub passed")
     text = agent.show(root, task, approval.session(root))
+    told.shown(root, task)
     save(root, task)
     usage.note_event(root, task, "shown")
     if board.available(root) and task.number:
@@ -991,6 +1039,14 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
         result.details[screen.CHECK] = ("a task without a screen changes no file that makes a screen: "
                                         + "; ".join(found[:5]) + f". Undo these changes, or cancel task {task.id} and "
                                         "start it again with a preview") if found else ""
+        if task.approval.get("basis") == "decisions":
+            scope = decisions.current(task, team)
+            if not scope or scope.digest != task.approval.get("plan_sha"):
+                result.status[GATE], result.details[GATE] = "FAIL", "The approved decisions changed during the checks."
+            elif extra := scope.unexpected(team, [p for p in changed if task_outside(p, own_records(task))]):
+                result.status[GATE] = "FAIL"
+                result.details[GATE] = (f"Protected files outside the approved plan: {', '.join(extra[:5])}. "
+                                        "Name each file in the plan and show the new risk for approval.")
     # The plan of a task without a screen defines its values, and the reviewer judges them (screen.py)
     touched = [] if only or quick.is_quick(task) or agent.is_agent(task) or screen.is_no_screen(task) else \
         checks.touches(changed, team.data_paths)
@@ -1342,7 +1398,7 @@ def _forms(team: Team, task: Task) -> None:
                      definitions.touching(listed, task.scope, task.title, checks.matches)]
         forms.put(record(task, PREVIEW), forms.preview(task.title, task.id, team.definitions_on, words))
     else:                                             # a task without a screen, an agent task: no preview
-        forms.put(record(task, PLAN), forms.PLAN)
+        forms.put(record(task, PLAN), forms.NO_SCREEN_PLAN if task.stats.get("separate_decisions") else forms.PLAN)
     step_notes.put(task)
 
 

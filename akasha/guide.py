@@ -18,9 +18,29 @@ CORE = """\
    implementation and explain the difference. Avoid speculative abstractions and duplicate business logic.
 4. Ask only for missing decisions that affect the outcome. Verify values and expected results at the source.
 5. When approval is required, only a message typed by the person approves. Never approve for the person.
-   Show changed decisions again. A routine policy is a team setting and records no personal approval.
+   If several tasks wait, use `akasha ask <task> [<task> ...]` before asking about one or a group in chat.
+   Ask once. Progress updates and worker notifications never need the same question. After approval, continue
+   through reviews, checks, repairs and landing. Ask again only if the approved scope or subject changes.
+   Team routine policy records no personal approval.
 6. Edit only in the task work copy. Run `akasha check`, follow the requested reviews and run `akasha land`.
    Never merge manually, force a push, change .docs/state or weaken a check. Use `akasha help` for admin work."""
+
+APPROVALS = """\
+If several tasks wait in the same session, first ensure each selected version has been shown with
+`akasha preview <task>`. Run `akasha ask server batch` to ask once about those two tasks. Only after the
+person agrees to both, run `akasha approve server batch`. Use `akasha ask server` to select just the server.
+Use a new `ask` for a different set. Never infer a target from timing or treat a partial reply as consent
+to the group. Answer questions and revise as requested. Neither request counts as approval. If Akasha cannot
+identify the session, show and approve one task at a time. Keep agent results and terminal approvals separate.
+
+Keep an approved preview stable. Choose the implementation and fix discrepancies against the approved
+layout, interactions, values and examples yourself. Verify the result. If the intended user experience,
+permissions, data handling or agreed risks must change, explain the specific difference before proceeding.
+
+For `--no-screen`, put behavior, data examples, public effects, permissions and external transfers in
+`## Decisions` above `## Approach`. Name each administrator-only file explicitly under files or tests.
+Keep implementation details in `## Approach` and `## Steps`. Have each changed plan reviewed. If the
+approval still holds, continue without asking again. Follow status for older plans and team versions."""
 
 ARCHIVE = """\
 The records of merged tasks are in the archive ([work] archive). Never read the archive to find how to

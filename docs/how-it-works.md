@@ -27,8 +27,8 @@ A team has three roles. A teammate asks for changes and approves their previews,
 administrator sets up and maintains Akasha and the few risky parts (the database, the deployment), and does what
 only they can do when a task needs it. An agent account works from the requests of people that a program gives it, for example the diagnosis
 of a failed job: the person approves its result before the merge (see "An agent task"). An administrator is a
-developer: the AI talks technically with them, shows the plan, and for a change without a screen asks them to
-approve the plan in place of a preview (see "A task without a screen"). An administrator keeps the rules, and is no
+developer. For a change without a screen, the AI shows the administrator the scope of the reviewed plan
+(see "A task without a screen"). An administrator keeps the rules, and is no
 reviewer and no answerer of the other tasks. Nobody reviews a task, except a change of the structure: when a task
 changes existing lines of the core (code that other areas use) or the sheet of an area (the map), an administrator
 approves it on GitHub before it lands.
@@ -57,22 +57,22 @@ A task is one change of one person.
 
 ## The approval of the person
 
-The approval of the preview is the only decision of the person, so Akasha takes it only from the person. (An administrator also approves a change of the core, see "The core".)
+The person approves what to build. After approval, the AI handles reviews, repairs, checks and landing.
+An administrator also approves a change of the core (see "The core").
 
-- The agent engine runs `akasha preview <task>`. Akasha opens the preview and keeps its digest, and in Claude Code
-  also the session that showed it.
+- The agent engine runs `akasha preview <task>`. Akasha opens the preview and keeps its digest and, when
+  available, the session that showed it.
 - The person answers in the chat, in their own words and in any language. The hook of the prompt
   (`UserPromptSubmit`) keeps the message, and only that hook writes it: the agent engine cannot make one up.
 - The agent engine reads the message. When it approves the preview as it is, without asking for a change, the agent
   engine runs `akasha approve <task>`. Akasha records the approval with the exact words of the person on this
-  computer (`.docs/state`). The pull request and the squash commit name who approved and when, not the words. A message that asks for a change or asks a question is feedback, and the agent engine changes
-  the preview.
+  computer (`.docs/state`). The pull request and the squash commit name who approved and when. A request for
+  clarification gets an answer. A request for a change gets a revised preview. Neither counts as approval.
 - `akasha approve` refuses without a message of the person after the preview was shown, in the session that showed
   it, within a day. The hook also runs for prompts that the person did not type, for example the notice of a
-  background task: Akasha does not keep those. Where the agent engine gives no session (Codex), the work copy of the
+  background task: Akasha does not keep those. Where the agent engine gives no session, the work copy of the
   session decides, and only when one preview waits.
-- In a task without a screen, the person approves the plan in the same way, after its review: the approval holds
-  the digest of `plan.md` (see "A task without a screen").
+- In a [task without a screen](#a-task-without-a-screen), the person approves the scope of the reviewed plan.
 - A choice in a tool such as AskUserQuestion is not a message of the person: the AI asks for the approval in plain
   chat. The questions before the preview (who uses it, where, what) can use such a tool: they are not the approval.
 - At the top of the preview, a box (`<section id="akasha-decisions">`) shows each question that the AI asked and the
@@ -81,6 +81,25 @@ The approval of the preview is the only decision of the person, so Akasha takes 
 - The approval holds the digest of the preview that the person saw. When the preview changes after the approval, the
   task needs a new approval. The digest ignores the line ends, so an approval stays valid on another computer. A
   person who continues a task with `akasha resume` before its approval sees the preview again first.
+
+### Selecting the tasks a question covers
+
+When several tasks wait for approval in one session, the AI names the exact tasks before asking in chat.
+Akasha does not guess from the order the previews opened. For example, a server change and a batch change
+are ready. A third task about notifications also needs a decision.
+
+1. Run `akasha preview server` and `akasha preview batch` once for their current versions.
+2. Run `akasha ask server batch`. Show the two changes together and ask one question covering both. Use
+   `akasha ask server` instead when the question covers only the server change.
+3. If the person agrees to both, run `akasha approve server batch`. Each task gets its own approval record.
+   The notifications task stays pending. A partial reply cannot approve the group. To ask about a different set,
+   select that set with `ask` and wait for its own reply.
+
+The `ask` command selects tasks. It never approves a change. Keep the selected versions in the same session
+and within the usual one-day limit. Never attach a reply to tasks added later. If the target is unclear,
+resolve which changes the person means. A single waiting task still supports `akasha approve <task>` after
+its preview. If Akasha cannot identify the session, show and approve one task at a time. Agent results and
+terminal approvals (`--here`) also stay separate and cover one task at a time.
 
 ## The preview specifies the change
 
@@ -238,10 +257,10 @@ the build. A machine examined what a machine can see; the reviewer judges the re
   it. Its first line is a mark, and a file that still has it counts as not written. `notes.md` has a frame without
   a mark: each step adds its part.
 - A task belongs to the session of the agent engine that works on it. The start notice of another session names
-  the task without a next step, and the guard stops its edits of that work copy. When no session worked on the task
-  for half an hour, the notice tells the AI to ask the person: continue it here, cancel it, or leave it. `akasha
-  status <task> --resume` moves the task to the session that runs it; a preview that the other session showed is
-  shown again there. A session after `/clear` is another session. A subagent has the session of its main agent.
+  the task without a next step, and the guard stops edits from that other session. When the person asks to
+  continue there, `akasha status <task> --resume` transfers the task. Show any pending preview in the receiving
+  session. A valid recorded approval still holds. A session after `/clear` is another session. A subagent shares
+  the session of its main agent.
 - In Claude Code the work of a task runs in two agents, each in a context of its own. akasha-worker writes the
   draft of the preview, the plan, and the build, one step at each request, and each step in a new context: see
   "The notes between the steps". akasha-reviewer reviews the plan and the result. The main session talks
@@ -329,16 +348,13 @@ Each stage adds a short part under `## Preview`, `## Plan` or `## Build`. Older 
 
 ## The progress of a task
 
-The person who asked for a change sees four facts of it, in four lines: the stage, the part done, the time left,
-and where the task works. `akasha status <task> --brief` gives them, and the main session tells them to the person
-when the stage changes, after each step of an agent, and when the person asks. The pull request shows the same at
-its top, and the board one line for each task.
+`akasha status <task> --brief` shows the stage, the part done, the time left and where the task works.
+The main session reports meaningful changes and gives the four lines on request. The pull request shows
+the same information at the top, and the board has one line for each task.
 
-In Claude Code a hook holds the session to it where the person must act. When a turn of the main session ends
-while a task of the session waits for the person, and the session did not tell the person so, the hook sends the
-four lines back, and the session gives them before the turn ends: once for each wait. A stage where the task works
-stops no turn. It does not do so for an agent task: the relay sends the last answer of such a turn to the person.
-Codex has no such hook yet.
+An approval question needs no progress bar or percentage. The Claude Code Stop hook lets the turn end.
+While a question is pending, worker reports, background events and progress updates carry no request to
+approve it again. Once the person agrees, the session continues through checks and landing.
 
 | Line | What it tells | How Akasha knows it |
 |:--|:--|:--|
@@ -375,7 +391,7 @@ step after it measured it.
   | `plan` | The approval of the preview (a task without a screen: its start) | The verdict of the review of the plan |
   | `review` | The rounds of the reviewer of the plan | Its verdict |
   | `plan-fix` | A CHANGES of the review of the plan | The next verdict of that review |
-  | `build` | The plan passed its review (a task without a screen: the approval of the plan) | The first failed check, or the review of the result |
+  | `build` | The plan passed review (for a task without a screen, the person approved its scope) | The first failed check, or the review of the result |
   | `check-fix` | A failed check in the build | The checks pass |
   | `result` | The rounds of the reviewer of the result | Its verdict |
   | `result-fix` | A CHANGES of the review of the result | The next verdict of that review. A failed check in it stays in it |
@@ -496,28 +512,37 @@ word on the merge; the hooks keep a cooperative agent engine on the procedure.
 
 ## A task without a screen
 
-A change of data, a batch job, an API, a rule, the speed, or the docs has no screen to show in a preview. For an
-administrator, the AI works in developer mode: it asks technical questions, discusses the approach, and shows
-`plan.md`. The administrator approves the plan in place of a preview. A teammate approves a preview,
-as before.
+For a batch job, an API or another change with no screen, an administrator can approve the scope in
+`plan.md`. The AI reviewer checks the entire file. A teammate continues to use a preview.
+
+In 2.4.1, keep `## Decisions` above `## Approach`. Describe the intended behavior and examples, changes to
+data or public behavior, permissions and transfers to external systems. Keep the approved commitments there
+and in the sections for public changes, risks, rollback and administrator actions. Reserve `## Approach` and
+`## Steps` for implementation details. The reviewer must flag any new effect or risk buried in those details.
+
+For example, splitting one private helper into two changes the implementation. Have the AI review the
+revised plan, then continue. Sending data to a new destination changes the decision. Explain that difference
+and get approval before implementing it. Name each administrator-only path explicitly in the `files` or
+`tests` field of a step. Adding a protected file requires approval even if a pattern already covers it.
 
 | Part | How it works |
 |:--|:--|
-| Who | Only an administrator (`[team] admins`). The session start notice tells the AI that the account is an administrator, and the akasha-build skill switches to developer mode |
+| Who | Only an administrator (`[team] admins`). The session start notice identifies the account and tells the AI to handle implementation choices |
 | What has no screen | `[preview] screens` names the files that make a screen. `akasha start --no-screen` refuses a start without `--scope`, a scope that holds one of them, a team without `[preview] screens`, and `--quick` with it |
-| The order | The plan, the review of the akasha-reviewer agent until PASS, then the approval of the plan by the person, then the build, the checks, and the review of the result |
+| The order | Write the plan, review it until PASS, get approval for the scope, build, run checks and review the result |
 | The plan | The specification: at its top each question and the answer of the person, then each value from data with its source, formula, value now, and check, and each behavior with an example. The reviewer judges the plan against the code (R1 to R4), and the result against the plan (V1, V2) |
-| The approval | `akasha preview <task>` refuses a plan that did not pass the review, and records that the person sees this version. The person approves it in the chat, and `akasha approve <task>` records the approval with the digest of `plan.md` |
-| A later change | A change of the plan after the approval needs a new review and a new approval. Akasha stops the edits of the code, the next step, and the landing until both hold for the current plan |
+| The approval | After review, run `akasha preview <task>` and present the scope. `akasha approve <task>` records the person's approval of the plan excluding the implementation details in `## Approach` and `## Steps`. The set of planned administrator-only paths still counts toward approval |
+| A later change | Every plan edit requires AI review. The person approves again only if the approved content or protected paths change. Edits and landing require both a valid approval and a current review |
+| Compatibility | Older tasks keep whole-plan approval. New plans also use it if `## Decisions` is missing, empty or repeated. Teams pinned to 2.4.0 or earlier keep that rule even with a 2.4.1 client. Update the team version and clients to use scope approval |
 | The check `screen` | `akasha check` fails it when the change touches a file of `[preview] screens`. The check `data` does not run: the plan defines the values, and the reviewer judges them |
-| On GitHub | The server check (`akasha check --ci`) runs the same rule for each pull request whose records hold `plan.md` without `preview.html`, `request.md`, or `impact.md`. The watch reports such a task of a person who is not an administrator, without an approved plan, or with a change of a screen file |
+| On GitHub | The server check (`akasha check --ci`) runs the same rule for each pull request whose records hold `plan.md` without `preview.html`, `request.md`, or `impact.md`. The watch reports such a task of a person who is not an administrator, without a valid approval, or with a change of a screen file |
 
 ## What Akasha stops
 
 | Before | Akasha stops | Why |
 |:--|:--|:--|
 | An edit | A change of the repository in the main checkout, or in a git worktree that is not a task, after the setup merged | Each change is a task, in its own work copy |
-| An edit | A change of the code of a task before the approval and the passed review (a task without a screen: the passed review, then the approval of that plan) | The person decides first, and the plan is right first |
+| An edit | A change of the code of a task before the approval and the passed review (a task without a screen requires review before scope approval) | The person decides first, and the plan is right first |
 | A preview | A preview of a full task without its rules, or with a value from data that it does not define (see "The preview specifies the change") | The person approves what to make, with a way to check it |
 | An edit | A change of `.env` and of `.docs/state` | Secret values, and the records of Akasha |
 | An edit | In a teammate's task, a change of `akasha.toml`, `.github/`, CODEOWNERS, or a path of `[risk]` | The administrators maintain them. The AI asks with `akasha help`, and the check `admin_only` also fails on such a change |

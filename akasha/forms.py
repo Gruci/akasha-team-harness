@@ -120,6 +120,19 @@ PLAN = """\
      them. Else delete this part. -->
 """
 
+DECISIONS = """\
+## Decisions
+
+<!-- Keep this heading and replace this comment. Describe the behavior and the scope to approve,
+     including values with their source, formula, current value and check, and rules with examples.
+     State public effects, access, external data transfers and operating constraints. Keep risks,
+     public changes, undo and administrator steps in their own sections below.
+     Only Approach and Steps are implementation details. Name each administrator-only file
+     explicitly under files or tests. Adding one needs approval before editing. -->
+
+"""
+NO_SCREEN_PLAN = PLAN.replace("## Approach", DECISIONS + "## Approach")
+
 IMPACT = """\
 # Impact
 

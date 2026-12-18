@@ -205,7 +205,10 @@ def told(task: Task) -> str:
 
 
 def plan_digest(task: Task) -> str:
-    return digest(record(task, PLAN))
+    """The human approval. subject_digest and result_digest still bind the complete plan."""
+    from akasha import decisions
+    scope = decisions.current(task)
+    return scope.digest if scope else digest(record(task, PLAN))
 
 
 def input_digests(kind: str, read: Callable[[str], bytes | None]) -> dict[str, str]:

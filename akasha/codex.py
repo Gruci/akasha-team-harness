@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from akasha import SOURCE, VERSION, source
-from akasha.guide import ARCHIVE, CORE
+from akasha.guide import APPROVALS, ARCHIVE, CORE
 
 FILES = ("AGENTS.md", ".codex/hooks.json")
 START, END = "<!-- akasha:start -->", "<!-- akasha:end -->"
@@ -34,12 +34,15 @@ when a new decision needs a full task. At each stage boundary, record Facts, Dec
 `notes.md` and run `akasha notes <task>` when status requires it. Start the next worker from `akasha context
 --task <task>`. For large builds, give each independent block its own scope. Split disjoint changes with
 `akasha split <task> <part> --scope <files>` and run `akasha join <task>` before the combined checks.
-After a session change, use `akasha status <task> --resume` for current context and checks.
+Use `akasha status <task> --resume` only when the person asks to continue the task in this session.
 
 When status asks for a preview or plan, fill its form and remove the first line. Run `akasha preview <task>`
 once per version, then `akasha approve <task>` only after the person's message approves it. Without a prompt
 hook the person can run `akasha approve <task> --here` in their terminal. Include the nearest existing entry
 and trade-off in the approach. Test approved examples with `akasha: rule=<key>` or `akasha: value=<key>`.
+
+{APPROVALS}
+
 For required reviews use `akasha review <task>` with the team command or an independent reviewer following
 agents/akasha-reviewer.md. Repair CHANGES and repeat the relevant checks and review.
 Write summary.md if requested. Land from the main checkout with `akasha land <task> --wait 540`. Repeat while

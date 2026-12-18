@@ -63,8 +63,10 @@ def _parser() -> argparse.ArgumentParser:
                          "already saw: only when the person asks")
     noted = commands.add_parser("notes", help="examine the notes of the step that ends, for the step after it")
     noted.add_argument("task")
+    ask = commands.add_parser("ask", help="bind one approval question to the named previews or plans in this session")
+    ask.add_argument("tasks", metavar="task", nargs="+")
     approve = commands.add_parser("approve", help="record the approval from the last message of the person")
-    approve.add_argument("task")
+    approve.add_argument("tasks", metavar="task", nargs="+")
     approve.add_argument("--here", action="store_true", help="the person approves in their own terminal: for an "
                          "agent engine that has no hook for the words of the person")
     review = commands.add_parser("review", help="record a self-review where no reviewer agent exists (not in Claude "
@@ -309,8 +311,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "notes":
         print(step_notes.examine(root, args.task))
         return 0
+    if args.command == "ask":
+        from akasha import questions
+        print(questions.ask(root, args.tasks))
+        return 0
+    if args.command == "approve" and len(args.tasks) > 1:
+        from akasha import questions
+        if args.here:
+            raise ValueError("--here confirms one task at a time")
+        print(questions.approve_many(root, args.tasks))
+        return 0
     if args.command == "approve":
-        _task, message = flow.approve(root, args.task, here=args.here)
+        _task, message = flow.approve(root, args.tasks[0], here=args.here)
         print(message)
         return 0
     if args.command == "review":

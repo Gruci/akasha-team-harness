@@ -16,7 +16,7 @@ approval holds the digest of the change and of summary.md, and the relay can nam
 prompt: `[akasha-from: <name>]`.
 
 A task without a screen (screen.py) of an administrator has no preview either: the person approves its plan after the
-review, and the approval holds the digest of plan.md."""
+review. The digest binds the decisions, risks and protected files of a structured plan, else all of plan.md."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ import sys
 import time
 from pathlib import Path
 
-from akasha import repo, screen
+from akasha import repo, screen, told
 from akasha.config import STATE_DIR
 from akasha.repo import write_whole
 from akasha.task import PREVIEW, Task, all_local, digest, record, save
@@ -39,7 +39,9 @@ MAX_AGE = 24 * 3600          # a preview that the person saw more than a day ago
 # that starts with a tag of this form is never the words of a person: a report of a subagent after a preview
 # would else approve it
 AUTOMATIC = ("<task-notification", "<agent-message", "<system-reminder", "<local-command", "<command-",
-             "<bash-", "<user-prompt-submit-hook")
+             "<bash-", "<user-prompt-submit-hook", "<teammate-message", "<task-result", "<subagent-", "<hook-",
+             "Another Claude session sent a message:", "Stop hook feedback:",
+             "This session is being continued from a previous conversation")
 CALLS = STATE_DIR / "calls.json"         # the Akasha commands that the hooks let through, each with its session
 WORDS_KEPT = 200             # the characters of the message that the approval keeps
 SESSION = STATE_DIR / "session.json"     # the session of the last Akasha command, as its hook saw it
@@ -111,7 +113,7 @@ def _target(tasks: list[Task], cwd: Path, session: str) -> Task | None:
     Elsewhere (Codex) the work copy of the session decides, and only when one task waits."""
     mine = [task for task in tasks if task.shown_in and task.shown_in == session]
     if mine:
-        return mine[0]
+        return mine[0] if len(mine) == 1 else None
     loose = [task for task in tasks if not task.shown_in]
     here = [task for task in loose if repo.inside(cwd, Path(task.workcopy))] or loose
     return here[0] if len(here) == 1 else None
@@ -122,8 +124,21 @@ def on_prompt(root: Path, cwd: Path, prompt: str, session: str = "") -> str:
     to do with it. "" when no task of this session waits for an approval."""
     if not prompt.strip() or prompt.lstrip().startswith(AUTOMATIC):
         return ""
-    task = _target(waiting(root), cwd, session)
+    from akasha import questions
+    if routed := questions.receive(root, session, prompt):
+        return routed
+    tasks = waiting(root)
+    task = _target(tasks, cwd, session)
     if task is None:
+        mine = [item for item in tasks if session and item.shown_in == session]
+        if len(mine) > 1:
+            for pending in mine:
+                if pending.heard:
+                    pending.heard = {}
+                    save(root, pending)
+            return ("[AKASHA] Several tasks await a reply in this session. No answer was assigned. "
+                    "Before asking in chat, bind the exact tasks to one question with `akasha ask <task> ...`. "
+                    "Never guess the newest task or repeat a question on a background update.")
         old = [item for item in all_local(root) if item.status == _wanted(item) and session and item.shown_in == session]
         if not old:
             return ""
@@ -144,14 +159,13 @@ def on_prompt(root: Path, cwd: Path, prompt: str, session: str = "") -> str:
     if screen.is_no_screen(task):
         return (f"[AKASHA] Task {task.id} ({task.title}) waits for the approval of its plan. If this message of the "
                 f"person approves the plan as it is, in any language and without asking for a change, run `akasha "
-                f"approve {task.id}`. If it asks for a change or asks a question, it is feedback: change the plan, ask "
-                f"the akasha-reviewer agent again, show it again with `akasha preview {task.id}`, and ask again. When "
-                "you cannot tell, ask the person. Never approve for the person.")
+                f"approve {task.id}`. Answer questions without requesting approval again. Requested changes are "
+                f"feedback: revise the plan and get a fresh review. Follow `akasha status {task.id} --brief` for "
+                "any new decision. Never approve for the person.")
     return (f"[AKASHA] Task {task.id} ({task.title}) waits for the approval of its preview. If this message of the "
             f"person approves the preview as it is, in any language and without asking for a change, run `akasha "
-            f"approve {task.id}`. If it asks for a change or asks a question, it is feedback: change the preview, show "
-            f"it again with `akasha preview {task.id}`, and ask again. When you cannot tell, ask the person. Never "
-            "approve for the person.")
+            f"approve {task.id}`. Answer questions without requesting approval again. Requested changes are feedback: "
+            f"revise the preview and show the new version with `akasha preview {task.id}`. Never approve for the person.")
 
 
 def shown(task: Task) -> tuple[str, str]:
@@ -163,12 +177,14 @@ def shown(task: Task) -> tuple[str, str]:
     return "preview", f"akasha preview {task.id}"
 
 
-def approve(root: Path, task: Task, session: str, current: str = "", typed: bool = False) -> str:
+def approve(root: Path, task: Task, session: str, current: str = "", typed: bool = False, *,
+            group: dict | None = None, change: str = "") -> str:
     """Record the approval from the last message of the person. `current` is the digest of what the person approves
     now: the result of an agent task, the plan of a task without a screen, else the preview file. Return what is
     missing, or "". `typed`: the person approved in their own terminal (`akasha approve <task> --here`), where no
     hook keeps a message: the conditions of the kept message and of the session do not hold, and the others do:
     the preview was shown, within a day, and it is the same now."""
+    from akasha import questions
     heard = task.heard or {}
     what, again = shown(task)
     if task.status != _wanted(task) or not task.shown_at:
@@ -177,6 +193,8 @@ def approve(root: Path, task: Task, session: str, current: str = "", typed: bool
         return f"the person saw the {what} more than a day ago. Show it again with `{again}`"
     if task.shown_in and session != task.shown_in and not typed:
         return f"another session showed the {what}. Show it here with `{again}` and ask again"
+    if not typed and (reason := questions.problem(root, session, task, group)):
+        return reason
     # Without a session (the agent engine gave none), the hook kept the message only for the one waiting task
     if not typed and (not heard or float(heard.get("at") or 0) < task.shown_at
                       or (task.shown_in and heard.get("session") != session)):
@@ -194,6 +212,8 @@ def approve(root: Path, task: Task, session: str, current: str = "", typed: bool
                          "words": words, "source": "result"}
     elif screen.is_no_screen(task):
         task.approval = {"by": me, "at": at, "plan_sha": now, "words": words, "source": "plan"}
+        if task.stats.get("shown_decisions"):
+            task.approval["basis"] = "decisions"
         task.status = "approved"
     else:
         task.approval = {"by": me, "at": at, "preview_sha": now, "words": words, "source": "prompt"}
@@ -201,10 +221,18 @@ def approve(root: Path, task: Task, session: str, current: str = "", typed: bool
     if typed:                                         # the record tells how the person approved
         task.approval["source"] = "terminal" if task.kind in ("full", "quick") else task.approval["source"]
         task.approval["typed"] = True
+    if change:
+        task.approval["change_sha"] = change
+    if group:
+        # Save the proof in the same local write as the decision. Evidence or PR publication can fail later.
+        task.approval["group_reply"] = {"token": heard["reply"]}
     task.heard = {}
     if (task.stats.get("akasha") or {}).get("started"):
         # For the retro: an approval again writes a new time over `at`. A task that an older Akasha started keeps
         # none: its first approval can be past
         task.stats.setdefault("approved_first", int(time.time()))
+    told.approved(root, task)
     save(root, task)
+    if not group:
+        questions.finish(root, session, heard.get("reply", ""))
     return ""

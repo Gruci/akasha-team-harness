@@ -9,7 +9,7 @@
 AI가 바뀌어도 팀의 업무 규칙과 기존 코드를 이어서 씁니다.<br>
 작은 수정은 짧게 처리하고, 여러 기능에 영향을 주는 변경은 함께 검토합니다.
 
-<img src="https://img.shields.io/badge/version-2.4.0-7c3aed" alt="버전 2.4.0">
+<img src="https://img.shields.io/badge/version-2.4.1-7c3aed" alt="버전 2.4.1">
 <a href="#라이선스"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT 라이선스"></a>
 <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 이상">
 <img src="https://img.shields.io/badge/engines-Claude%20Code%20%C2%B7%20Codex-111827" alt="엔진: Claude Code, Codex">
@@ -72,14 +72,14 @@ AI 가 분명해질 때까지 묻고, 브라우저에 시안을 띄웁니다.<br
 나머지는 AI 가 하고, 병합되면 알려 주고, 배포가 끝나면 다시 알려 줍니다.
 
 > **참고:** Python 3.11 이상(훅이 `py -3`, `python3`, `python` 순서로 찾습니다), git, GitHub, GitHub 명령줄 `gh` 가
-> 필요합니다. Codex 는 그 Python 에 `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.0"` 도 한 번 필요합니다
+> 필요합니다. Codex 는 그 Python 에 `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.1"` 도 한 번 필요합니다
 > (Windows 에서는 `py -3 -m pip install …`). 그 뒤로는 팀 버전이 바뀌면 Codex 세션이 열릴 때 저절로 맞춰집니다.
 
 * * *
 
 ## 안에서 일어나는 일
 
-### 2.4.0에서 작업을 시작하는 법
+### 2.4.1에서 작업을 시작하는 법
 
 `akasha start`는 요청과 경로에 맞춰 팀 규칙, 업무 정의, 공개 진입점, 사용처와 테스트를 짧게 보여 줍니다.
 먼저 기존 기능을 호출하고, 같은 책임에 새 사례가 생기면 확장합니다. 동작이 다를 때만 필요한 코드를 추가합니다.
@@ -101,6 +101,18 @@ akasha start "도움말 오타 수정" --scope docs/help.md
 작은 변경으로 검토합니다. 코드와 이름이 맞는 회귀 테스트를 함께 추가할 수 있습니다. `check`가 실제 차이에서
 위험을 발견하면 자동 분류된 과업은 편집 내용을 유지한 채 전체 절차로 전환합니다. 새 의사결정이 필요하면
 처음부터 `--full`을 쓰세요. 모든 경로에서 작업 폴더 격리, 최신 브랜치 검사와 병합 순서를 지킵니다.
+
+### 여러 과업을 함께 승인하기
+
+세 과업 중 서버와 배치만 함께 진행할 때는 AI가 두 과업의 승인 내용을 보여 주고 `akasha ask server batch`로
+질문 대상을 정합니다. 대화창에서 두 건에 한 번 동의하면 AI가 `akasha approve server batch`로 기록합니다.
+나머지 한 건은 대기합니다. 진행 보고나 백그라운드 작업 알림에 다시 답할 필요가 없습니다.
+
+[화면 없는 과업](docs/how-it-works.md#a-task-without-a-screen)에서는 사람이 동작과 위험을 승인합니다.
+구현 방법만 바뀌면 AI가 계획 전체를 다시 검토하고 검사와 병합까지 이어갑니다.
+기존 팀은 [팀 버전과 클라이언트를 업데이트](docs/admin.md#change-the-rules-or-update-akasha)한 뒤
+새 과업의 계획에 `## Decisions`를 작성하면 이 방식이 적용됩니다. 기존 과업은 원래 승인 기준을 유지합니다.
+`akasha retro`에서 반복 요청 횟수와 재승인 사유를 확인할 수 있습니다.
 
 ### 전체 절차
 
@@ -183,7 +195,6 @@ domains/catalog — 상품과 가격을 보관한다
 | 과업의 기록이 계속 쌓임 | 병합된 과업의 기록은 보관 폴더로 옮겨지고, 작업 폴더에는 내려받지 않습니다. 기록이 아무리 많아도 새 과업의 입력이 되지 않습니다 |
 | 멈춘 과업을 다른 사람이 이어 함 | `handoff` 로 넘기고, `resume` 으로 이어 갑니다 |
 | 이미 쓰인 과업 이름 | 시작이 거절하고, AI 가 다른 이름을 고릅니다 |
-| 한 컴퓨터에서 새 세션을 엶 | 아무도 일하지 않는 열린 과업이 있으면 새 세션이 사람에게 묻습니다. 이어 할지, 버릴지, 둘지 |
 | 관리자만 할 수 있는 일이 필요함 | PR 에서 관리자에게 요청합니다. 업무에 대한 질문은 요청한 사람에게 갑니다 |
 
 * * *
@@ -262,6 +273,7 @@ domains/catalog — 상품과 가격을 보관한다
 
 | 버전 | 변경 내용 |
 |:--|:--|
+| **v2.4.1** | 과업을 지정하거나 묶어서 승인하고, 진행 보고 때 같은 질문을 반복하지 않습니다. 화면 없는 과업은 사람이 범위를 승인하고 AI가 구현 계획을 검토합니다. 회고에 재승인 사유와 반복 요청 횟수를 추가했습니다. |
 | **v2.4.0** | 요청별 맥락과 재사용 안내, 변경 영향에 따른 절차, 단계별 짧은 인수인계, 반복 실수 개선안 |
 | **v2.0.0** | 여럿이 동시에 만들어도 제품이 어긋나지 않음 |
 

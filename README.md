@@ -9,7 +9,7 @@
 Every AI session can find the team's decisions and use existing code.<br>
 Small fixes stay short. Changes that affect other features get a closer review.
 
-<img src="https://img.shields.io/badge/version-2.4.0-7c3aed" alt="Version 2.4.0">
+<img src="https://img.shields.io/badge/version-2.4.1-7c3aed" alt="Version 2.4.1">
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license"></a>
 <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 or later">
 <img src="https://img.shields.io/badge/engines-Claude%20Code%20%C2%B7%20Codex-111827" alt="Engines: Claude Code and Codex">
@@ -72,14 +72,14 @@ Approve it in your own words, in any language, or tell what to change.<br>
 The AI does the rest, and tells you when the change is merged and when it is live.
 
 > **NOTE:** Python 3.11 or later (the hooks find it as `py -3`, `python3`, or `python`), git, GitHub, and the GitHub
-> CLI `gh`. Codex also needs `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.0"` in that Python
+> CLI `gh`. Codex also needs `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.1"` in that Python
 > once (on Windows `py -3 -m pip install …`). After that a session start of Codex installs the version of the team by itself.
 
 * * *
 
 ## Under the Hood
 
-### Starting a change in 2.4.0
+### Starting a change in 2.4.1
 
 `akasha start` surfaces relevant rules, business definitions, public entries, importers and tests.
 Reuse an existing entry first. Extend it when the new case serves the same responsibility. Add local code when
@@ -102,6 +102,18 @@ The routine list starts empty. Small changes have at most five files and 120 add
 A matching regression test can accompany the fix. If `check` detects wider impact, an automatically classified
 task switches to the full process and keeps the edits. Select `--full` up front for a new decision. Every path
 keeps the isolated work copy, checks on the latest branch and the merge queue.
+
+### Approving parallel tasks
+
+If three tasks are ready and you want two of them, the AI can show those two together. It runs
+`akasha ask server batch` after their previews, asks once, and runs `akasha approve server batch` after
+you agree to both. The third task stays pending. A progress update or background notification needs no reply.
+
+For a [task without a screen](docs/how-it-works.md#a-task-without-a-screen), you approve the behavior and
+risks. The AI reviews the full plan again when implementation details change. If the approved scope holds,
+the work continues through checks and landing. `akasha retro` reports repeated requests and reapproval reasons.
+Existing teams should [update the team version and clients](docs/admin.md#change-the-rules-or-update-akasha)
+and fill in `## Decisions` for new tasks. Tasks already underway keep their original approval rules.
 
 ### Full workflow
 
@@ -185,7 +197,6 @@ Each person, from any team, works on their own task at the same time as the othe
 | The records of many tasks pile up | The records of a merged task move to an archive that no work copy holds. Old records are no input of a new task, however many there are |
 | A person stops, and another continues | `handoff` frees the task, `resume` continues it anywhere |
 | A task name is in use | The start refuses it, and the AI picks another |
-| Several sessions start on one computer | A new session asks the person about an open task that nobody works on: continue it, cancel it, or leave it |
 | A task needs what only an administrator can do | The AI asks the administrators on the pull request. A question about the business goes to the person who asked |
 
 * * *
@@ -264,6 +275,7 @@ person can tune the harness freely.
 
 | Version | Changes |
 |:--|:--|
+| **v2.4.1** | Target one task or approve an explicit group in chat, keep progress reports free of repeated questions, and track reapproval reasons and repeat requests in `retro`. For tasks without a screen, people approve the scope and AI reviews the implementation plan. |
 | **v2.4.0** | Focused context, reuse guidance, impact-based workflows, short handoffs between stages and lessons for review |
 | **v2.0.0** | The product stays consistent while many people build it at the same time |
 

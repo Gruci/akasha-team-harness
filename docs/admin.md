@@ -154,7 +154,7 @@ rules, or update Akasha"). The committed `.claude/settings.json` turns the plugi
 team (its `ready` command, else its program).
 
 Codex needs Akasha as a package in the Python of its hooks: on Windows
-`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.0"`, elsewhere `python3 -m pip install …`.
+`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.1"`, elsewhere `python3 -m pip install …`.
 Codex runs Akasha as `py -3 -X utf8 -m akasha` on Windows and `python3 -m akasha` elsewhere. This install is the
 only one by hand: from Akasha 2.0.7 on, a session start of Codex installs the version of the team by itself (see
 "Change the rules, or update Akasha").
@@ -188,9 +188,17 @@ One line tells the time from the first approval of the person to the merge, as a
 each version of Akasha that landed it, so that a version that made the tasks slower shows. It counts a task only
 when one version started and landed it, as the kind that it has now; it names how many tasks it left out and why, and
 gives no median for fewer than three tasks.
-The akasha-retro skill turns a
-repeated problem into a new check of the team, as an Akasha task. When a new check finds problems in the existing
-code, keep a list of the existing problems that it accepts, and let the list only get shorter.
+
+For approvals, compare two local counts. One counts duplicate `ask` requests that Akasha suppressed.
+The other counts repeated closing questions observed by the Claude Code Stop hook for the same pending
+versions in one session. A question about an explicit group counts once. Matching ignores formatting
+and spacing. A reworded question can be missed. These counts store no conversation text.
+The report separates reasons for actual reapprovals on this computer from those in the team's merged
+pull requests. A changed preview, decision, risk, quick diff or agent result can explain a fresh approval.
+
+The akasha-retro skill turns a repeated problem into a new check of the team, as an Akasha task. When a new
+check finds problems in the existing code, keep a list of the existing problems that it accepts, and let the
+list only get shorter.
 
 ## Change the rules, or update Akasha
 
@@ -202,9 +210,12 @@ needs a change there, the AI asks with `akasha help`, and an administrator makes
 Each release of Akasha has its own tag. `[team] version` in `akasha.toml` holds the version of the team, and an
 administrator fixes it, as the team fixes its version of Python. The CI and the watch run that version itself: the
 server is the judge of each change. Each computer runs it too. An Akasha of another minor version, older or newer,
-also of an administrator, starts no task, takes over no task, and hands no task over to the merge. An Akasha of
-another patch runs the same rules, so nothing stops: the session start notice tells the one command that moves the
-computer, and `akasha doctor` fails until it ran.
+also of an administrator, starts no task, takes over no task, and hands no task over to the merge. A different patch
+triggers an update notice, and `akasha doctor` fails until the versions match.
+
+For 2.4.1, advance the team version and update clients before using [scope approval](how-it-works.md#a-task-without-a-screen).
+A team still pinned to 2.4.0 keeps whole-plan approval even with a 2.4.1 client. After updating, run
+`akasha setup` with 2.4.1 to refresh the agent instructions, including the commands for parallel approvals.
 
 No computer takes a version that the team did not fix. `akasha setup` writes the version into two files beside
 `akasha.toml`:
@@ -212,7 +223,7 @@ No computer takes a version that the team did not fix. `akasha setup` writes the
 | File | What it names | Who reads it |
 |:--|:--|:--|
 | `.github/akasha/.claude-plugin/marketplace.json` | The release tag of the version, as the source of the plugin | Claude Code, on each computer |
-| `AGENTS.md` | The pip line with the tag (`@v2.4.0`) | Codex |
+| `AGENTS.md` | The pip line with the tag (`@v2.4.1`) | Codex |
 
 The workflows name no version: their install step reads `[team] version` of the checkout when it runs. The shared
 settings and `CLAUDE.md` name none either.
