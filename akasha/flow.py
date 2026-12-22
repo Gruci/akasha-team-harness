@@ -1444,10 +1444,14 @@ def _pull(root: Path, task: Task, fields: str) -> dict:
     return found if isinstance(found, dict) else {}
 
 
-def _holder(root: Path, found: dict) -> str:
+def _holder(root: Path, found: dict, ask: bool = True) -> str:
+    """The other person who holds the pull request, or "": also when nobody holds it, and when the name of this
+    person is not known. Without `ask`, only the name that Akasha kept tells who this person is."""
     names = _assignees(found)
-    me = repo.me(root, kept=True)
-    return names[0] if names and me and me not in names else ""
+    if not names:
+        return ""
+    me = repo.me(root, kept=True, ask=ask)
+    return names[0] if me and me not in names else ""
 
 
 def taken(root: Path, task: Task) -> str:
@@ -1900,12 +1904,15 @@ def tidy(root: Path, timeout: float = 20) -> list[str]:
     return tidy_local(root) + tidy_server(root, timeout)
 
 
-def tidy_local(root: Path) -> list[str]:
+def tidy_local(root: Path, until: float | None = None, late: str = "") -> list[str]:
     """The part of tidy that asks GitHub nothing: the tasks that this computer handed off, and the tasks whose end
     it recorded (`_ended`). A session start does it first, so that a slow GitHub keeps no work copy of an ended
-    task."""
+    task. A session start also names the moment `until` (time.monotonic): from then on no further task starts, the
+    line `late` tells it, and the cleanup ends by itself, so that nothing reads a work copy while it leaves."""
     lines = []
     for task in all_local(root):
+        if until is not None and time.monotonic() >= until:
+            return lines + ([late] if late else [])
         if _deploying(task):
             continue
         if task.checks.get("handoff"):                # handed off: the work is on the server
@@ -1916,14 +1923,28 @@ def tidy_local(root: Path) -> list[str]:
     return lines
 
 
-def tidy_server(root: Path, timeout: float = 20) -> list[str]:
-    """The part of tidy that asks GitHub about each other task with a pull request."""
+def tidy_server(root: Path, timeout: float = 20, until: float | None = None, late: str = "") -> list[str]:
+    """The part of tidy that asks GitHub about each other task with a pull request. With the moment `until`
+    (time.monotonic), as `tidy_local`: no question waits longer than the time that is left, and none starts with
+    less than a second of it. An answer that comes after the moment changes nothing: the removal of a branch on the
+    server and of a work copy can take minutes, so they wait for the next tidy. Who this person is comes from the
+    name that Akasha kept, and a name that it does not know keeps the work copy. Each task had the whole `timeout`,
+    so ten tasks and a slow GitHub ran long after the session start had gone on (2.4.0)."""
     lines = []
+    wait = timeout
     for task in all_local(root):
+        if until is not None and time.monotonic() >= until:                 # first: `_ended` can start git
+            return lines + ([late] if late else [])
         if _deploying(task) or task.checks.get("handoff") or not task.number or _ended(root, task):
             continue
+        if until is not None:
+            wait = min(timeout, until - time.monotonic())
+            if wait < 1:
+                return lines + ([late] if late else [])
         found = repo.gh_json(root, "pr", "view", str(task.number), "--json", "state,assignees,headRefOid",
-                             timeout=timeout)
+                             timeout=wait)
+        if until is not None and time.monotonic() >= until:
+            return lines + ([late] if late else [])
         found = found if isinstance(found, dict) else {}
         state, head = found.get("state"), str(found.get("headRefOid") or "?")
         if state in ("MERGED", "CLOSED"):
@@ -1949,7 +1970,7 @@ def tidy_server(root: Path, timeout: float = 20) -> list[str]:
                 continue
             problem = drop(root, task, server=head)
             lines.append(problem or f"task {task.id} {state.lower()}: its work copy is removed")
-        elif state == "OPEN" and (holder := _holder(root, found)):
+        elif state == "OPEN" and (holder := _holder(root, found, ask=until is None)):
             problem = drop(root, task, server=head)
             if not problem:                           # the session works on it no more
                 usage.note_event(root, task, "dropped", "")

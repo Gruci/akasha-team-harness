@@ -159,9 +159,9 @@ def gh_json(root: Path, *args: str, timeout: float = 60):
         return None
 
 
-def me(root: Path, kept: bool = False, timeout: float = 30) -> str:
+def me(root: Path, kept: bool = False, timeout: float = 30, ask: bool = True) -> str:
     """The GitHub name of the person on this computer in lower case, or "". The hooks take the name that Akasha kept
-    for one hour (`kept`); a command asks gh."""
+    for one hour (`kept`); a command asks gh. Without `ask`, only the kept name: "" when Akasha keeps none."""
     path = root / ME_FILE
     if kept:
         try:
@@ -170,6 +170,8 @@ def me(root: Path, kept: bool = False, timeout: float = 30) -> str:
                 return str(known["login"]).lower()
         except (OSError, ValueError, KeyError, TypeError):
             pass
+    if not ask:
+        return ""
     asked = gh(root, "api", "user", "--jq", ".login", timeout=timeout)
     login = asked.stdout.strip().lower() if asked.returncode == 0 else ""
     if login:

@@ -1,6 +1,6 @@
 ---
 name: akasha-setup
-description: Set up Akasha in a repository as its administrator: the team rules, the GitHub settings, and the files that bring Akasha to each teammate. Use when the person asks to set up Akasha, in any language, or when the session start notice says that the repository does not use Akasha yet or that the server rules are off.
+description: "Set up Akasha in a repository as its administrator: the team rules, the GitHub settings, and the files that bring Akasha to each teammate. Use when the person asks to set up Akasha, in any language, or when the session start notice says that the repository does not use Akasha yet or that the server rules are off."
 ---
 
 # Set up Akasha (administrator)

@@ -36,6 +36,15 @@ NETWORK_SECONDS = 5
 LOCAL_SECONDS = 5               # the part of tidy without GitHub: git removes the work copies of ended tasks
 TIDY_SECONDS = 8
 SESSION_SECONDS = 10
+PROGRESS_SECONDS = 8            # the next steps and the progress of the tasks of this session, together
+AT_ONCE = 4                     # the tasks that the session start reads at the same time
+CLEANUP_GRACE = 2               # a part of the cleanup that reached its time ends the task that it works on
+LOCAL_LATE = "The removal of the work copies of ended tasks takes long. `akasha tidy` ends it."
+SERVER_LATE = "GitHub was slow: Akasha did not look for merged tasks. `akasha tidy` does it."
+UNSETTLED = ("[AKASHA] The cleanup of ended tasks still runs: Akasha read no work copy beside it, and a task below "
+             "can have ended meanwhile. Take the state of a task from `akasha status <task> --brief`, not from these "
+             "lines.")
+HOOK_SECONDS = 36               # the session start ends its waits by then: Claude Code stops the hook at 45
 OTHERS_SHOWN = 8
 EARLY_SHOWN = 8                 # the lines of the rules that an edit broke
 SEEN = config.STATE_DIR / "seen.json"
@@ -91,8 +100,8 @@ def _context(event: str, text: str) -> None:
     print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}, ensure_ascii=False))
 
 
-def _in_time(work: Callable[[], list[str]], seconds: float, late: str = "") -> list[str]:
-    """The lines of the work, or the line `late` when it does not end in time. A problem gives no lines."""
+def _begin(work: Callable[[], list[str]]) -> tuple[threading.Thread, list[list[str]]]:
+    """Start the work now, beside the rest of the hook: `_taken` gives its lines. A problem gives no lines."""
     done: list[list[str]] = []
 
     def run() -> None:
@@ -104,8 +113,24 @@ def _in_time(work: Callable[[], list[str]], seconds: float, late: str = "") -> l
 
     worker = threading.Thread(target=run, daemon=True)
     worker.start()
-    worker.join(max(seconds, 1))
+    return worker, done
+
+
+def _taken(begun: tuple[threading.Thread, list[list[str]]], until: float, late: str = "") -> list[str]:
+    """The lines of a work that `_begin` started, or the line `late` when it has not ended at the moment `until`
+    (time.monotonic). After that moment it waits no longer."""
+    worker, done = begun
+    worker.join(max(until - time.monotonic(), 0))
     return done[0] if done else [late] if late else []
+
+
+def _in_time(work: Callable[[], list[str]], seconds: float, late: str = "", end: float | None = None) -> list[str]:
+    """The lines of the work, or the line `late` when it does not end in time, or at the moment `end` when that
+    comes first. A problem gives no lines. When `end` has passed, the work does not start."""
+    until = time.monotonic() + max(seconds, 1)
+    if end is not None and time.monotonic() >= end:
+        return [late] if late else []
+    return _taken(_begin(work), until if end is None else min(until, end), late)
 
 
 def _uses_akasha(root: Path, branch: str) -> bool:
@@ -141,16 +166,26 @@ def _team_lines(root: Path, folder: Path | None = None, agent: str = "claude") -
     return lines
 
 
-def _board_lines(root: Path) -> list[str]:
+def _board_lines(root: Path, ask: bool = True) -> list[str]:
+    """The open tasks of the other people of the team. Without `ask`, only from the copy of the board that this
+    computer holds and that is young enough: nothing asks GitHub."""
     if not board.available(root):
         return []
-    me = repo.me(root, kept=True, timeout=NETWORK_SECONDS)
+    unread = [("[AKASHA] Akasha did not read the board of the team again. `akasha board` shows the open tasks of the "
+               "team: do not change their files without need.")]
+    entries = None if ask else board.kept(root)
+    if not ask and entries is None:
+        return unread
+    me = repo.me(root, kept=True, timeout=NETWORK_SECONDS, ask=ask)
+    if not me and not ask:
+        return unread                  # whose tasks they are is not known: the copy does not tell the own ones apart
     if not me:
         return ["[AKASHA] Akasha could not get the GitHub name of this person: gh did not answer, or the person is not "
                 "logged in. Run `gh auth status`; only when it says that nobody is logged in, ask the person to run "
                 "`gh auth login`."]
-    entries = board.cached(root, timeout=NETWORK_SECONDS) or []
-    others = [entry for entry in entries if entry.person != me]
+    if ask:
+        entries = board.cached(root, timeout=NETWORK_SECONDS)
+    others = [entry for entry in entries or [] if entry.person != me]
     if not others:
         return []
     return [f"[AKASHA] Open tasks of the team ({len(others)}): do not change their files without need."] + \
@@ -244,7 +279,113 @@ def _step(task: Task, session: str) -> str:
     return flow.next_step(task)
 
 
-def session_start(root: Path, session: str = "", agent: str = "claude", folder: Path | None = None) -> int:
+def _together(works: list[Callable[[], object]], until: float) -> list[object]:
+    """What each work gave, in their order, with at most AT_ONCE of them at the same time: the first works start
+    first. None for a work that stopped with a problem, and for one that has not ended at the moment `until`
+    (time.monotonic): the hook waits no longer for it, and no work starts after that moment."""
+    found: list[object] = [None] * len(works)
+    left, taking, ended = iter(enumerate(works)), threading.Lock(), threading.Semaphore(0)
+
+    def run() -> None:
+        while time.monotonic() < until:
+            with taking:
+                at, work = next(left, (0, None))
+            if work is None:
+                return
+            try:
+                found[at] = work()
+            except Exception as error:     # noqa: BLE001 — a problem of one task never takes the lines of the others
+                print(f"Akasha hook problem: {error}", file=sys.stderr)
+            finally:
+                ended.release()
+
+    for _number in range(min(AT_ONCE, len(works)) if time.monotonic() < until else 0):
+        threading.Thread(target=run, daemon=True).start()
+    for _work in works:
+        if not ended.acquire(timeout=max(until - time.monotonic(), 0)):
+            break
+    return list(found)                 # as it is now: a work that ends later changes nothing of it
+
+
+def _cleanup(root: Path, lines: list[str], end: float) -> bool:
+    """Remove the work copies of the tasks that ended, and add what that tells to `lines`: first the tasks whose end
+    this computer recorded, which asks GitHub nothing, then a question to GitHub about each other task with a pull
+    request. Each part has its time and ends by itself soon after it. True when the cleanup ended, also when no time
+    was left to start it. False when a part still runs after its time: it can remove a work copy or save a task at
+    any moment, so the second part does not start beside the first, and the session start reads no work copy and
+    asks for no board beside it (a read of git in a work copy also keeps Windows from removing it)."""
+    def part(tidy: Callable[[float, str], list[str]], seconds: float, late: str) -> bool:
+        stop = min(time.monotonic() + max(seconds, 1), end)
+        if time.monotonic() >= stop:
+            lines.append(f"[AKASHA] {late}")
+            return True
+        def run() -> list[str]:
+            try:
+                return [f"[AKASHA] {line}" for line in tidy(stop, late)]
+            except Exception as error:     # noqa: BLE001 — it ended, with a problem: nothing runs, and a line tells it
+                print(f"Akasha hook problem: {error}", file=sys.stderr)
+                return [f"[AKASHA] {late}"]
+
+        worker, done = _begin(run)
+        worker.join(max(stop + CLEANUP_GRACE - time.monotonic(), 0))
+        ended = list(done)             # one look: the part can end right after it
+        lines.extend(ended[0] if ended else [f"[AKASHA] {late}"])
+        return bool(ended)
+
+    return part(lambda stop, late: flow.tidy_local(root, until=stop, late=late), LOCAL_SECONDS, LOCAL_LATE) and \
+        part(lambda stop, late: flow.tidy_server(root, timeout=TIDY_SECONDS, until=stop, late=late), TIDY_SECONDS,
+             SERVER_LATE)
+
+
+def _task_lines(root: Path, tasks: list[Task], session: str, until: float, read: bool = True) -> list[str]:
+    """The line of each task on this computer. A task of this session gets its next step and the lines of its
+    progress. Both read git in the work copy of the task, about 2 seconds a task on Windows. One after another and
+    without a limit, a session with 5 tasks waited 35 seconds at its start, and one start gave no line at all: the
+    engine stopped the hook (2.4.0). So the tasks are read at the same time and within one time, the next steps
+    first. A task whose step is late, or whose work copy has a problem, keeps its line and gets the command that
+    tells the step: the session does not guess it. Without `read`, each task of the session gets that line, and
+    nothing reads a work copy."""
+    own = [task for task in tasks if not session or task.session == session]     # no session named: an engine as before
+    found = _together([lambda task=task: _step(task, session) for task in own]
+                      + [lambda task=task: _progress_lines(root, task) for task in own],
+                      min(time.monotonic() + PROGRESS_SECONDS, until)) if read else [None] * (2 * len(own))
+    steps = {task.id: found[at] for at, task in enumerate(own)}
+    cards = {task.id: found[len(own) + at] for at, task in enumerate(own)}
+    lines: list[str] = []
+    for task in tasks:
+        brief = f"`akasha status {task.id} --brief`"
+        if task.id in steps and steps[task.id] is None:
+            late = "Akasha could not read its next step in time. " if read else ""
+            lines.append(f"[AKASHA] Your task {task.id} ({task.title}): {late}{brief} gives its next step. Change "
+                         "nothing of the task before that.")
+        elif task.id in steps:
+            lines.append(f"[AKASHA] Your task {task.id} ({task.title}): {steps[task.id]}")
+            lines += cards[task.id] or [f"[AKASHA]   {brief} shows its progress."]
+        else:
+            # A task of another session, or of no session: this session does not take it by starting. It gets no
+            # next step and no `show it again`: two sessions would work on one task
+            minutes = int((time.time() - task.active_at) // 60) if task.active_at else None
+            whose = (f"another session works on it (last activity {minutes} minutes ago)" if task.session and
+                     minutes is not None else "another session holds it" if task.session else
+                     "no session holds it")
+            lines.append(f"[AKASHA] Task {task.id} ({task.title}) is on this computer, and {whose}. It is not the "
+                         "work of this session. Only when the person asks to continue it here, run "
+                         f"`akasha status {task.id} --resume`.")
+    return lines
+
+
+def session_start(root: Path, session: str = "", agent: str = "claude", folder: Path | None = None,
+                  source: str = "") -> int:
+    """The lines of Akasha for a session that starts. `source` is how it starts, as the engine names it. After a
+    compact the session goes on: it needs its lines again, and its start already did the cleanup and installed the
+    hooks of git. So this start removes nothing and asks GitHub nothing about the tasks or the board: the board comes
+    from the copy that this computer holds. The role asks GitHub for the name of the person once, only when the
+    name that Akasha kept is older than one hour; the board takes that name and asks for none. (The lines of the
+    team can still start the update to the version of the team.) Each other start, also one that names no source,
+    is whole. Each part that can wait has a time, and no wait starts
+    after HOOK_SECONDS: an engine that stops the hook gives the session no line. The parts that never wait, the
+    lines of the team and the read of the tasks, come on top of that time."""
+    end = time.monotonic() + HOOK_SECONDS
     branch = repo.default_branch(root)
     notice = f"[AKASHA] Akasha command: {command()} <command>"
     if not _uses_akasha(root, branch):
@@ -257,36 +398,31 @@ def session_start(root: Path, session: str = "", agent: str = "claude", folder: 
     if not config.place(root).is_file():
         lines.append(f"[AKASHA] This checkout is older than {branch} on the server. Pull it first: git pull origin "
                      f"{branch}")
+    again = source == "compact"
+    # The role can wait for GitHub, and nothing needs the answer before its lines are due: it starts now and runs
+    # beside the lines of the team and the cleanup. Its lines go to the place that they always had
+    role, asked = _begin(lambda: _role_lines(root)), time.monotonic()
     lines += _team_lines(root, folder, agent)
-    from akasha import githooks
-    # The hooks of git hold for each engine and for a person in a terminal: each computer has them
-    lines += [f"[AKASHA] {note}" for note in githooks.install(root, command())]
-    lines += _in_time(lambda: _role_lines(root), NETWORK_SECONDS + 1)
+    if not again:
+        from akasha import githooks
+        # The hooks of git hold for each engine and for a person in a terminal: each computer has them
+        lines += [f"[AKASHA] {note}" for note in githooks.install(root, command())]
+    place = len(lines)
     # First the tasks that merged, closed, or moved to another person, so that they are not named as yours. The
     # tasks whose end this computer recorded need no answer of GitHub: a slow GitHub keeps none of their work copies
-    lines += _in_time(lambda: [f"[AKASHA] {line}" for line in flow.tidy_local(root)], LOCAL_SECONDS,
-                      "[AKASHA] The removal of the work copies of ended tasks takes long. `akasha tidy` ends it.")
-    lines += _in_time(lambda: [f"[AKASHA] {line}" for line in flow.tidy_server(root, timeout=TIDY_SECONDS)],
-                      TIDY_SECONDS,
-                      "[AKASHA] GitHub was slow: Akasha did not look for merged tasks. `akasha tidy` does it.")
-    for task in all_local(root):
-        if task.status in ("merged", "closed") and not task.checks.get("merge"):
-            continue
-        if (session and task.session == session) or not session:     # no session named: an engine as before
-            lines.append(f"[AKASHA] Your task {task.id} ({task.title}): {_step(task, session)}")
-            lines += _progress_lines(root, task)
-        else:
-            # A task of another session, or of no session: this session does not take it by starting. It gets no
-            # next step and no `show it again`: two sessions would work on one task
-            minutes = int((time.time() - task.active_at) // 60) if task.active_at else None
-            whose = (f"another session works on it (last activity {minutes} minutes ago)" if task.session and
-                     minutes is not None else "another session holds it" if task.session else
-                     "no session holds it")
-            lines.append(f"[AKASHA] Task {task.id} ({task.title}) is on this computer, and {whose}. It is not the "
-                         "work of this session. Only when the person asks to continue it here, run "
-                         f"`akasha status {task.id} --resume`.")
-    lines += _in_time(lambda: _board_lines(root), SESSION_SECONDS,
-                      "[AKASHA] GitHub was slow: the board of the team is not shown. `akasha board` shows it.")
+    settled = again or _cleanup(root, lines, end)
+    lines[place:place] = _taken(role, min(asked + NETWORK_SECONDS + 1, end))
+    if not settled:
+        lines.append(UNSETTLED)
+    lines += _task_lines(root, [task for task in all_local(root)
+                                if not (task.status in ("merged", "closed") and not task.checks.get("merge"))],
+                         session, end, read=settled)
+    # The board comes after the cleanup: the cleanup removes the copy of the board when a task ended
+    if again or not settled:
+        lines += _in_time(lambda: _board_lines(root, ask=False), NETWORK_SECONDS, "", end)
+    else:
+        lines += _in_time(lambda: _board_lines(root), SESSION_SECONDS,
+                          "[AKASHA] GitHub was slow: the board of the team is not shown. `akasha board` shows it.", end)
     print("\n".join(lines))
     return 0
 
@@ -522,6 +658,9 @@ def main(agent: str, event: str) -> int:
     tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     if event == "PreToolUse" and tool in SHELL_TOOLS and harmless(_line(tool_input)):
         return 0                       # no rule can stop this command: the hook starts no git for it
+    if event == "Stop" and not (payload.get("session_id")
+                                and told.question(str(payload.get("last_assistant_message") or ""))):
+        return 0                       # a turn that ends without a question: nothing to observe, and no git starts
     # A hook around a tool reads the default branch and the team config several times: once is enough. The other
     # hooks can fetch, and then read the rules again
     config.memo(event in ("PreToolUse", "PostToolUse"))
@@ -541,7 +680,8 @@ def _run(agent: str, event: str, payload: dict, cwd: Path, tool: str, tool_input
     if root is None:
         return 0
     if event == "SessionStart":
-        return session_start(root, str(payload.get("session_id") or ""), agent, cwd)
+        return session_start(root, str(payload.get("session_id") or ""), agent, cwd,
+                             str(payload.get("source") or ""))
     if not _uses_akasha(root, repo.default_branch(root)):
         return 0
     if event == "UserPromptSubmit":

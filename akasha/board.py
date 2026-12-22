@@ -98,6 +98,18 @@ def cached(root: Path, timeout: float = 5) -> list[Entry] | None:
     return found
 
 
+def kept(root: Path) -> list[Entry] | None:
+    """The copy of the board when this computer holds one that is young enough, else None. It asks GitHub nothing:
+    for a hook that must not wait."""
+    try:
+        known = json.loads((root / CACHE).read_text(encoding="utf-8"))
+        if time.time() - float(known["at"]) < CACHE_AGE and known.get("items") is not None:
+            return _entries(known["items"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
 def forget(root: Path) -> None:
     (root / CACHE).unlink(missing_ok=True)
 

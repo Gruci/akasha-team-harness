@@ -76,17 +76,24 @@ def ask(root: Path, tasks: list[Task], repeated: bool) -> None:
     trace.note(root, "approval_ask", tasks=len(tasks), repeated=repeated)
 
 
+def question(message: str) -> str:
+    """The closing question of a message: the last sentence of its last line when that asks something, else "".
+    The Stop hook asks this before it starts git: most turns end without a question."""
+    if not message.strip():
+        return ""
+    line = message.strip().splitlines()[-1]
+    last = re.split(r"(?<=[.!。！])\s+", line)[-1].strip(" *_`>#\t")
+    return last if re.search(r"[?？؟]", last) else ""
+
+
 def observe(root: Path, session: str, message: str) -> None:
     """Match a repeated closing question only within a single pending decision in this session.
 
     This measures observable repeats, without guessing the intent of a paraphrase. The status lines
     preceding the question may vary. Ambiguous parallel requests cannot be attributed to a task.
     """
-    if not session or not message.strip():
-        return
-    line = message.strip().splitlines()[-1]
-    question = re.split(r"(?<=[.!。！])\s+", line)[-1].strip(" *_`>#\t")
-    if not re.search(r"[?？؟]", question):
+    asked = question(message)
+    if not session or not asked:
         return
     from akasha import approval, questions
 
@@ -98,7 +105,7 @@ def observe(root: Path, session: str, message: str) -> None:
     if any(task.kind == "agent" or task.session not in ("", session) for task in tasks):
         return
     versions = sorted((usage.key(task), task.kind, task.preview_sha, task.shown_at) for task in tasks)
-    data = (session, versions, " ".join(question.split()))
+    data = (session, versions, " ".join(asked.split()))
     trace.note(root, "approval_question", fingerprint=hashlib.sha256(repr(data).encode()).hexdigest()[:32])
 
 

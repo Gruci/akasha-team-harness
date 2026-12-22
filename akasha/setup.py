@@ -533,7 +533,7 @@ def doctor(root: Path) -> list[tuple[bool, str]]:
         found.append((True, "note: no model is named for the work of a task ([models] work): the akasha-worker "
                             "agent then runs on the model of each main session, also on the most costly one, and "
                             f"can be stronger than the reviewer. Name one in {CONFIG_FILE}, for example work = "
-                            "\"opus\""))
+                            "\"sonnet\" with review = \"opus\": keep the reviewer as strong as the worker or stronger"))
     if admin:
         found += [(True, f"note: {said}") for said in script_notes(root, team, tracked)]
     return found + product_notes(root, team, tracked)

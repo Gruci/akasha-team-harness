@@ -275,7 +275,7 @@ person can tune the harness freely.
 
 | Version | Changes |
 |:--|:--|
-| **v2.4.1** | Target one task or approve an explicit group in chat, keep progress reports free of repeated questions, and track reapproval reasons and repeat requests in `retro`. For tasks without a screen, people approve the scope and AI reviews the implementation plan. |
+| **v2.4.1** | Target one task or approve an explicit group in chat, keep progress reports free of repeated questions, and track reapproval reasons and repeat requests in `retro`. For tasks without a screen, people approve the scope and AI reviews the implementation plan. A session start reads its tasks at the same time, limits each wait, and repeats no cleanup after a compact. |
 | **v2.4.0** | Focused context, reuse guidance, impact-based workflows, short handoffs between stages and lessons for review |
 | **v2.0.0** | The product stays consistent while many people build it at the same time |
 
