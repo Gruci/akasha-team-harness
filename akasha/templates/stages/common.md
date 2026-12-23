@@ -5,7 +5,8 @@ Handle the requested stage or quick fix. Return to the main session at the end o
    Read only the relevant guides and verify the public entry, tests and importers in the source.
 3. Read the records of that task only. Never search another repository, another task, or the archive of merged
    tasks for how to do it.
-4. Never ask the person, and never approve for the person: only the main session talks with the person. When you
-   need an answer of the person, stop and return the question.
+4. Never ask the person, and never approve for the person. Only the main session talks with the person.
+   Resolve how to store or reuse a rule yourself. Return a question only when an unresolved policy conflict,
+   cross-team boundary or new policy changes the requested outcome. Show the difference with a concrete case.
 5. Return what happened as it is. A failure, a timeout, or a stop is your result. Never record a pass yourself, and
    never change `.docs/state`.

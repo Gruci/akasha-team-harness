@@ -91,6 +91,11 @@ def query_words(text: str) -> list[str]:
     return _words(text) + re.findall(r"[^\W_0-9a-zA-Z]+", text.casefold())
 
 
+def korean_stems(text: str) -> set[str]:
+    """Secondary search terms only. Keep the original even when a noun itself ends like a particle."""
+    return set(re.findall(r"(?<![가-힣])([가-힣]{2,}?)(?:에서|으로|처럼|까지|부터|에게|[은는이가을를의에도로와과])(?![가-힣])", text))
+
+
 def _first_line(text: str | None) -> str:
     for line in (text or "").strip().splitlines():
         line = line.strip(" *\t")
@@ -422,6 +427,7 @@ class Map:
         """The public names that the words fit best: in the words of the name, the description, the signature, and
         the path."""
         wanted = {word for item in words for word in (query_words(item) or [item.lower()])}
+        extra = korean_stems(" ".join(words)) - wanted
         scored = []
         for path, held in self.files.items():
             folder = set(query_words(path))
@@ -430,7 +436,11 @@ class Map:
                 score = sum(4 * (word in name) + 2 * (word in doc) + (word in folder)
                             + (word in symbol.signature.lower()) for word in wanted)
                 score += 3 * sum(1 for item in words if item.lower() in symbol.name.lower())
-                if score:
+                # Only fill remaining slots. An inferred term must never displace a literal match.
+                if not score and extra and any(word in name or word in doc or word in folder
+                                               or word in symbol.signature for word in extra):
+                    scored.append((0, path, symbol))
+                elif score:
                     scored.append((score, path, symbol))
         # Break ties by task scope before limiting results. A common name can occur in hundreds of files.
         local = {path for path in self.files if any(matches(path, pattern) for pattern in prefer)}
@@ -635,7 +645,7 @@ def start_lines(team: Team, tree: Path, keep: Path | None, scope: list[str], tit
     rules for names), then the code as it is now (the names of nearby code, the map, the shared components)."""
     from akasha import definitions, naming, reuse
     found = Map(tree, team, keep, graph=graph)
-    items = reuse.related(found, scope, title)
+    items, candidates = reuse.definition_matches(found, scope, title)
     targets = scope or [definitions.split(ref)[0] for item in items for ref in item.implementation]
     if not targets and title:
         targets = list(dict.fromkeys(path for path, _ in found.find(title.split())[:3]))
@@ -643,13 +653,15 @@ def start_lines(team: Team, tree: Path, keep: Path | None, scope: list[str], tit
     guides = list(dict.fromkeys(item for step in ("plan", "build") for item in team.guides.get(step, ())))
     lines = [f"guides — {' · '.join(guides)}"] if guides else []
     lines += reuse.guidance(found, files)
-    lines += [f"definition — {definitions.line_of(item)}" for item in items]
+    lines += reuse.definition_lines(items)
     lines += _sheet_lines(team, tree, found, targets)
     lines += naming.lines(files)
     areas = _areas_of(found, targets)
     compact = sum(len(held.symbols) for area in areas for held in found.under(area).values()) > 10
     if title or compact:
         lines += reuse.suggestions(found, title, targets, items)
+    if candidates:
+        lines += reuse.definition_lines(candidates, tentative=True)
     for area in areas[:2]:
         lines += [f"names — {line}" for line in usual_words(found, area)[:1 if compact else 3]]
     if compact:

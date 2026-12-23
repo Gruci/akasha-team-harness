@@ -4,12 +4,9 @@
 
 <img src="docs/readme/banner.svg" width="860" alt="Akasha lets your whole team build one product with AI: sales, operations, finance, and developers.">
 
-<h3>Your whole team can build with AI,<br>without the product drifting.</h3>
+<h3>Turn the exceptions your team knows by heart into product behavior and tests.</h3>
 
-Every AI session can find the team's decisions and use existing code.<br>
-Small fixes stay short. Changes that affect other features get a closer review.
-
-<img src="https://img.shields.io/badge/version-2.4.1-7c3aed" alt="Version 2.4.1">
+<img src="https://img.shields.io/badge/version-2.4.2-7c3aed" alt="Version 2.4.2">
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license"></a>
 <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 or later">
 <img src="https://img.shields.io/badge/engines-Claude%20Code%20%C2%B7%20Codex-111827" alt="Engines: Claude Code and Codex">
@@ -18,10 +15,30 @@ Small fixes stay short. Changes that affect other features get a closer review.
 
 </div>
 
-```
-/plugin marketplace add Gruci/akasha-team-harness
-/plugin install akasha@akasha
-```
+Akasha is an open-source tool for teams building one product with Claude Code or Codex. People in finance, sales and operations can spot a mistake in a familiar example. The agent turns their correction into code and tests that teammates can find in the same GitHub repository.
+
+## “We already closed December.”
+
+In this fictional example, a finance specialist asks Claude Code to put December’s settlement fees on a dashboard. The preview shows **₩120,000**. It excludes every cancelled payment. The specialist spots a problem.
+
+> That payment was cancelled in January, after we closed December. Leave December alone and deduct the fee in January.
+
+The agent shows what happens if only the cancellation date changes. December payments total ₩25 million, one ₩1 million payment is cancelled, and the fee is 0.5%.
+
+| When the payment is cancelled | December fees | January adjustment for this payment |
+|---|---:|---:|
+| In December, before close | ₩120,000 | ₩0 |
+| In January, after December closes | **₩125,000** | **−₩5,000** |
+
+Once the specialist approves the revised preview, the agent applies the rule to the dashboard and adds tests for both cases. The specialist has no extra documentation to write or rules to register.
+
+**The next month, someone in operations asks Codex to export the dashboard fees to CSV.** The first change has merged into the same repository. Codex finds the dashboard calculation, reuses it and tests both cases against the CSV. This team has enabled [shared definitions](docs/team-config.md#definitions), so the agent links the calculation and tests that both features use under “Monthly settlement fees.”
+
+When the planning team asks for a sales performance report, the agent looks for the team's reporting rules first. If those rules settle the question, the agent follows them. If the treatment of cancellations is still open and affects the result, the agent asks about the difference.
+
+> Deducting the January cancellation from December sales would bring December fees down to ₩120,000. Should the sales report keep December at ₩125,000 as finance does, or deduct the fee from December?
+
+Akasha checks that tests reference the rules and values marked in a preview. Running the tests and reviewing the results establishes whether the amounts match the examples.
 
 * * *
 
@@ -35,51 +52,76 @@ Many people can do this at the same time without stepping on each other: [see ho
 
 ## How You Use It
 
-| 1 · Say what you want | 2 · Check the preview | 3 · It goes live |
-|:--|:--|:--|
-| In Claude Code or Codex, in your own words | It opens in your browser: the screen, and where each number comes from | When your team's checks pass. You get a short note of what changed |
-| *"Add a monthly fee total to the board."* | *"Build it like this."* | *"Live. Monthly fee total added."* |
+### Contribute an example
 
-* * *
+Start with a discrepancy you recognize. You can add exceptions as you see the result.
+
+> When I rerun last month’s report, the total changes. Show me which payments made the difference.
+
+- **Working directly in the repository?** [Join the team](#join-an-existing-team), describe the task and flag anything wrong in the preview. Asking for a change is separate from approving it.
+- **No repository access?** Share an anonymized example with a teammate who has access. They can open their own task. Your example does not count as your approval.
+- **Connecting a workplace chat tool?** Your team must provide a [relay and an agent account](docs/admin.md#agent-accounts). For this path, the person approves the result before merge.
+
+### Who reviews what?
+
+| Change | Requester | Akasha and the agents |
+|---|---|---|
+| A routine edit the team has preauthorized | No individual sign-off | Check the actual diff against the policy and run checks |
+| A small fix in one area | Review the change | Assess impact, run checks and obtain code review when required |
+| A new screen or business rule | Review the preview and business decision | Review the plan, implement, test and review the result |
+| A teammate edits existing shared logic | Confirm business decisions as needed | Request an admin review on the PR when required |
+
+These examples cover direct teammate requests. The routine allowlist starts empty. When a small fix grows in scope, Akasha can keep the edits and switch to the full workflow. Existing GitHub review requirements still apply.
 
 ## Quick Start
 
-**1. The administrator — once per repository**
+> **Installing 2.4.2** · Check that the version is listed in [public releases](https://github.com/Gruci/akasha-team-harness/releases) before using the pinned command below.
 
-Install the plugin, open the repository, and say **"Set up Akasha"**. Then the AI
+One GitHub repository admin starts setup. You need Git, GitHub CLI (`gh`), Python 3.11+ and either Claude Code or Codex. Sign in with `gh auth login` and open the root of the target repository.
 
-- asks for the administrators, the risky parts, the check commands, what each computer needs, and the team documents
-- lines up the own agent rules of the repository with Akasha
-- sets up GitHub, and opens a pull request with the files. Merge it after its checks pass.
+**Claude Code** — Run these commands in Claude Code for the initial setup.
 
-For a repository that starts now, say **"Set up Akasha for a new repository"**. The standard comes before the
-first code: a structure guide with fixed rules and your answers, one list of the meanings that several screens
-share, and the tests and the lint of each language as required checks.
-
-**2. Each teammate — once**
-
-Install the plugin, log in with `gh auth login`, and open the repository.<br>
-The repository already registers the plugin. If something is missing, the AI tells you.
-
-**3. Ask for a change**
-
-```
-Add a button that downloads the order list as a CSV file.
+```text
+/plugin marketplace add Gruci/akasha-team-harness
+/plugin install akasha@akasha
 ```
 
-The AI asks until it is clear, then opens a preview in the browser.<br>
-Approve it in your own words, in any language, or tell what to change.<br>
-The AI does the rest, and tells you when the change is merged and when it is live.
+**Codex** — Install Akasha in the Python environment that runs your hooks. On Windows, replace `python3` with `py -3`.
 
-> **NOTE:** Python 3.11 or later (the hooks find it as `py -3`, `python3`, or `python`), git, GitHub, and the GitHub
-> CLI `gh`. Codex also needs `pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.1"` in that Python
-> once (on Windows `py -3 -m pip install …`). After that a session start of Codex installs the version of the team by itself.
+```sh
+python3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.2"
+python3 -m akasha setup --dry-run
+```
+
+Ask your chosen agent to prepare the setup.
+
+> Set up Akasha for this repository. First show me which files and GitHub settings would change and where our existing policies conflict. Group the decisions you cannot infer from the repository into one question.
+
+The admin reviews the proposed changes and merges the setup PR. Before inviting teammates, check the [admin guide](docs/admin.md) for required checks, branch protection and where records are stored.
+
+## Join an existing team
+
+Install Git, GitHub CLI and Python 3.11+. Run `gh auth login` with a GitHub account that has write access. Pull the default branch after the setup PR merges. Follow the instructions for your tool.
+
+- **Claude Code** — In a terminal at the repository root, run `claude plugin marketplace add ./.github/akasha` and then `claude plugin install akasha@akasha`.
+- **Codex** — Use the install command in the repository's `AGENTS.md` for the version your team pinned. Open a new session and run `python3 -m akasha doctor`. On Windows use `py -3` in place of `python3`.
+
+Start with a real task in your own words.
+
+> Export the dashboard fees to CSV. Keep the filters and calculation rules used on screen.
+
+## Before rollout
+
+- Previews, plans and summaries enter Git history. Agent tasks also store the original request. Use examples without personal data or secrets.
+- Hooks guide and constrain the workflow. Your team manages access control and isolation.
+- Where GitHub cannot enforce checks before a merge, Akasha's watch can flag changes after a push. It cannot prevent a manual merge.
+- A merged PR and a successful deployment are separate events. Connect your deployment workflow to report deployment results.
 
 * * *
 
 ## Under the Hood
 
-### Starting a change in 2.4.1
+### Starting a change in 2.4.2
 
 `akasha start` surfaces relevant rules, business definitions, public entries, importers and tests.
 Reuse an existing entry first. Extend it when the new case serves the same responsibility. Add local code when
@@ -225,7 +267,7 @@ person can tune the harness freely.
 
 - On GitHub Free, a watch workflow also reports each change that went around the rules, and each commit that breaks a rule of the code.
 - The setup tries GitHub first, and records which one applies.
-- Before each landing Akasha asks GitHub again, and merges itself where the protection is weak.
+- If GitHub protection cannot be confirmed, Akasha waits before requesting a new merge. If a required review is pending, the agent runs `akasha land` again after approval.
 - The merge comes from the account of the person, so the workflows after it start, for example a deployment.
 - With `[deploy] workflow`, Akasha waits for the deployment and tells when the change is live.
 
@@ -275,6 +317,7 @@ person can tune the harness freely.
 
 | Version | Changes |
 |:--|:--|
+| **v2.4.2** | Agents scope business rules without asking people to maintain a registry. Improved Korean lookup, new definition proposals and setup previews that preserve team settings. Akasha waits when protection is unclear. If GitHub requires a review, the agent resumes landing after approval. |
 | **v2.4.1** | Target one task or approve an explicit group in chat, keep progress reports free of repeated questions, and track reapproval reasons and repeat requests in `retro`. For tasks without a screen, people approve the scope and AI reviews the implementation plan. A session start reads its tasks at the same time, limits each wait, and repeats no cleanup after a compact. |
 | **v2.4.0** | Focused context, reuse guidance, impact-based workflows, short handoffs between stages and lessons for review |
 | **v2.0.0** | The product stays consistent while many people build it at the same time |

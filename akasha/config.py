@@ -596,22 +596,26 @@ def on_server(root: Path, branch: str) -> bool:
     return bool(branch) and shown(root, f"origin/{branch}") is not None
 
 
-def set_value(root: Path, section: str, key: str, value: str) -> None:
-    """Write `key = "value"` into the section of akasha.toml, and keep each other line and the comment of the key."""
-    path = place(root)
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+def with_value(text: str, section: str, key: str, value: str) -> str:
+    """Render a change to akasha.toml, preserving the other lines and the comment of the key."""
     line = f'{key} = "{value}"'
-    head = re.search(rf"(?m)^\[{section}\][ \t]*(#[^\n]*)?$", text)      # a comment may follow the header
+    head = re.search(rf"(?m)^[ \t]*\[{section}\][ \t]*(#[^\n]*)?$", text)  # a comment may follow the header
     if not head:
         text = text.rstrip("\n") + ("\n\n" if text.strip() else "") + f"[{section}]\n{line}\n"
     else:
-        after = re.search(r"(?m)^\[", text[head.end():])
+        after = re.search(r"(?m)^[ \t]*\[", text[head.end():])
         end = head.end() + after.start() if after else len(text)
         body = text[head.end():end]
-        old = re.search(rf'(?m)^{key}[ \t]*=[ \t]*("[^"\n]*"|[^#\n]*?)(?=[ \t]*(#|$))', body)
-        body = body[:old.start()] + line + body[old.end():] if old else f"\n{line}" + body
+        old = re.search(rf'(?m)^([ \t]*){key}[ \t]*=[ \t]*("[^"\n]*"|[^#\n]*?)(?=[ \t]*(#|$))', body)
+        body = body[:old.end(1)] + line + body[old.end():] if old else f"\n{line}" + body
         text = text[:head.end()] + body + text[end:]
-    path.write_text(text, encoding="utf-8")
+    return text
+
+
+def set_value(root: Path, section: str, key: str, value: str) -> None:
+    path = place(root)
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    path.write_text(with_value(text, section, key, value), encoding="utf-8")
 
 
 def set_server_rules(root: Path, rules: str) -> None:

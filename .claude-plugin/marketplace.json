@@ -7,7 +7,7 @@
       "name": "akasha",
       "source": "./",
       "description": "Akasha helps coding agents reuse existing code and apply team checks and reviews based on the change.",
-      "version": "2.4.1"
+      "version": "2.4.2"
     }
   ]
 }

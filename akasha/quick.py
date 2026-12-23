@@ -168,6 +168,21 @@ def digest(task: Task, start: str = "") -> str:
     return change_digest(tree, start or base(tree), own_records(task), note.read_text(encoding="utf-8", errors="replace"))
 
 
+def _outcome(change: str, count: int) -> str:
+    """Summarize one complete replacement. A partial diff cannot establish the outcome."""
+    fallback = "Behavior not verified from the diff. Review the impact and the change below."
+    if count != 1 or len(change) > MOST:
+        return fallback
+    before = [line[1:] for line in change.splitlines() if line.startswith("-") and not line.startswith("--- ")]
+    after = [line[1:] for line in change.splitlines() if line.startswith("+") and not line.startswith("+++ ")]
+    if len(before) != 1 or len(after) != 1:
+        return fallback
+    old, new = before[0].strip(), after[0].strip()
+    if not old or not new or old == new or max(len(old), len(new)) > 200:
+        return fallback
+    return f'<del>{html.escape(old)}</del> → <ins>{html.escape(new)}</ins>'
+
+
 def preview_text(task: Task) -> str:
     """The preview of a quick task: impact.md and the change itself. The digest of the change is in the page."""
     tree = Path(task.workcopy)
@@ -175,14 +190,17 @@ def preview_text(task: Task) -> str:
     impact = record(task, IMPACT).read_text(encoding="utf-8", errors="replace")
     change = _diff(tree, start, own_records(task))
     current = _digest(change, impact)
+    paths = changes(tree, start, own_records(task))
+    outcome = _outcome(change, len(paths))
     if len(change) > MOST:
         change = change[:MOST] + "\n…"
-    files = "".join(f"<li><code>{html.escape(path)}</code></li>" for path in changes(tree, start, own_records(task)))
+    files = "".join(f"<li><code>{html.escape(path)}</code></li>" for path in paths)
     return (f'<!doctype html><html><meta charset="utf-8"><meta name="akasha-change" '
             f'content="{current}"><title>{html.escape(task.title)}</title>'
             '<body style="font-family:sans-serif;max-width:960px;margin:32px auto;padding:0 16px;line-height:1.6">'
             f'<h1>{html.escape(task.title)}</h1>'
             '<section id="akasha-decisions"><h2>Quick change</h2>'
+            f'<p>{outcome}</p><p>Changed files · {len(paths)}</p>'
             f'<pre style="white-space:pre-wrap">{html.escape(impact)}</pre></section>'
             f'<h2>Files</h2><ul>{files}</ul><h2>Change</h2>'
             '<pre style="background:#f6f8fa;padding:12px;overflow:auto;font-size:13px">'

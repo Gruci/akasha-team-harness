@@ -222,7 +222,8 @@ class Found:
 
 
 def examine(team: Team, tree: Path, base: str, keep: Path | None, plan: str | None, candidates: bool = True,
-            admin: bool = False, found_out: Found | None = None, maps: codemap.Pair | None = None)         -> tuple[str, str, list[str]]:
+            admin: bool = False, found_out: Found | None = None, maps: codemap.Pair | None = None,
+            preview: str | None = None) -> tuple[str, str, list[str]]:
     """The check: (PASS or FAIL, what to do, the notes). `base`: the commit before the change. `candidates`: False
     for a pull request that is no task (the own procedure of the repository): it has no plan for an answer, and
     only the list of the definitions and the boundaries hold for it. `admin`: the change is of an administrator.
@@ -245,6 +246,8 @@ def examine(team: Team, tree: Path, base: str, keep: Path | None, plan: str | No
                                      admin, table, now, lambda path: (tree / path).is_file(), candidates,
                                      lambda path: git(tree, "cat-file", "-e", f"{base}:{path}").returncode == 0)
         stops += listed.problems
+        if preview:
+            stops += definitions.preview_problems(preview, (item.key for item in listed.items), final=True)
         if candidates:
             public = tuple(item for rule in team.boundaries for item in rule.public)
             stops += definitions.entry_problems(listed, before, now, public, table, matches)

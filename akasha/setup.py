@@ -11,8 +11,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from akasha import VERSION, checks, claude, codex, config, github, langs, repo, version, work
+from akasha import VERSION, checks, claude, config, github, langs, repo, version, work
 from akasha.config import CONFIG_FILE, STATE_DIR, Team
+from akasha.setup_files import Files
 from akasha.task import all_local
 
 NEXT_STEPS = ("Next: answer the questions of the setup in akasha.toml and run `akasha setup` again. An administrator "
@@ -20,6 +21,8 @@ NEXT_STEPS = ("Next: answer the questions of the setup in akasha.toml and run `a
               "new branch, open a pull request, wait for its checks, and merge it.")
 HOOK_SCRIPT = Path(__file__).resolve().parents[1] / "hook.sh"      # in the plugin: the hooks find Python with it
 PERSONAL = (".claude/settings.local.json", "CLAUDE.local.md")      # the own agent settings of each person: not in git
+NO_BRANCH = ("GitHub has no branch yet. Local setup can proceed. Initialize the default branch before "
+             "applying GitHub settings, then run `akasha setup --dry-run` again.")
 
 
 @dataclass(frozen=True)
@@ -54,7 +57,7 @@ def _checks(packs: list) -> tuple[list[str], list[str]]:
 def first_config(root: Path, choice: Choice = Choice()) -> str:
     """The first akasha.toml: the person who sets up Akasha is the administrator, and the usual commands of each
     language of the repository are the checks. The administrator corrects them before the merge."""
-    me = repo.me(root) if repo.origin(root) else ""
+    me = repo.me(root, cache=False) if repo.origin(root) else ""
     packs = langs.chosen(root, choice.stack)
     pack = packs[0] if packs else None
     admins = f'"{me}"' if me else ""
@@ -128,20 +131,18 @@ def first_config(root: Path, choice: Choice = Choice()) -> str:
 
 
 def _ignored(root: Path, path: str) -> bool:
-    return repo.git(root, "check-ignore", "-q", path).returncode == 0
+    return repo.git(root, "-c", "core.fsmonitor=false", "check-ignore", "-q", path,
+                    env={"GIT_OPTIONAL_LOCKS": "0"}).returncode == 0
 
 
-def _ignore(root: Path, team: config.Team) -> bool:
-    path = root / ".gitignore"
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    made = [line for pack in langs.detect(root) for line in pack.ignore]     # the files that tests and builds make
+def _ignore(files: Files, team: config.Team) -> None:
+    text = files.read(".gitignore") or ""
+    made = [line for pack in langs.detect(files.root) for line in pack.ignore]
     wanted = list(dict.fromkeys([f"{STATE_DIR.as_posix()}/", f"{team.work_dir}/", *PERSONAL, *made]))
     missing = [line for line in wanted if line not in text.splitlines()
-               and not (line.endswith("/") and _ignored(root, f"{line}x"))]      # the team ignores it already
+               and not (line.endswith("/") and _ignored(files.root, f"{line}x"))]
     if missing:
-        path.write_text(text.rstrip("\n") + ("\n" if text.strip() else "") + "\n".join(missing) + "\n",
-                        encoding="utf-8")
-    return bool(missing)
+        files.put(".gitignore", text.rstrip("\n") + ("\n" if text.strip() else "") + "\n".join(missing) + "\n")
 
 
 def record_notes(root: Path, team: config.Team) -> list[str]:
@@ -165,41 +166,31 @@ def record_notes(root: Path, team: config.Team) -> list[str]:
     return found
 
 
-def _archive_ignore(root: Path, team: config.Team) -> bool:
+def _archive_ignore(files: Files, team: config.Team) -> None:
     """Write <archive>/.ignore once: a search tool that reads .ignore files (ripgrep) skips the archive in a
     checkout that holds it, for example where a person turned the sparse rules off. Only the setup makes this file:
-    a file that each landing changed would make the landings of one day conflict. True when it wrote it."""
+    a file that each landing changed would make the landings of one day conflict."""
     name = f"{team.archive_dir}/.ignore"
-    if repo.git(root, "cat-file", "-e", f"HEAD:{name}").returncode == 0 or (root / name).is_file():
-        return False
-    (root / name).parent.mkdir(parents=True, exist_ok=True)
-    (root / name).write_text("# Akasha: the records of merged tasks are no input of a new task\n*\n", encoding="utf-8")
-    if repo.git(root, "add", "--sparse", "--", name).returncode:      # the checkout can leave the archive out
-        repo.git(root, "add", "--", name)
-    return True
+    if files.read(name) is None and repo.git(files.root, "cat-file", "-e", f"HEAD:{name}",
+                                              env={"GIT_NO_LAZY_FETCH": "1"}).returncode:
+        files.put(name, "# Akasha: the records of merged tasks are no input of a new task\n*\n")
 
 
-def _standard(root: Path, choice: Choice) -> list[str]:
+def _standard(files: Files, choice: Choice) -> None:
     """The files of a repository that starts now: the empty list of the definitions, with a correct first example
     in its head, and the structure guide from its template. The AI writes no sentence of the guide: the rules are
-    fixed text, and the administrator answers the blanks. Return the files that it wrote."""
+    fixed text, and the administrator answers the blanks."""
     from akasha import definitions
-    wrote = []
-    listed = definitions.place(root)
-    if not listed.is_file():
-        listed.write_text(definitions.HEAD, encoding="utf-8")
-        wrote.append(listed.relative_to(root).as_posix())
-    guide = root / ARCHITECTURE
-    if not guide.is_file():
+    listed = definitions.place(files.root).relative_to(files.root).as_posix()
+    if files.read(listed) is None:
+        files.put(listed, definitions.HEAD)
+    if files.read(ARCHITECTURE) is None:
         card = (TEMPLATES / "structure.md").read_text(encoding="utf-8")
         rules = card.split("\n\n", 2)[2].split("\n\nSources:")[0]
         entries = ", ".join(f"`{choice.areas}/{name}`" for name in choice.entries)
         text = (TEMPLATES / "architecture.md").read_text(encoding="utf-8").format(
             card=rules, areas=f"`{choice.areas}`" if choice.areas else "TODO", entries=entries or "TODO")
-        guide.parent.mkdir(parents=True, exist_ok=True)
-        guide.write_text(text, encoding="utf-8")
-        wrote.append(ARCHITECTURE)
-    return wrote
+        files.put(ARCHITECTURE, text)
 
 
 def open_answers(root: Path) -> int:
@@ -210,78 +201,115 @@ def open_answers(root: Path) -> int:
         return 0
 
 
-def write_files(root: Path, choice: Choice = Choice()) -> list[str]:
-    """Write the files of Akasha into the checkout, at the version of the team. Return the files that changed, and the
-    problems. Only an empty version takes this Akasha: an administrator changes the version of the team by hand."""
-    changed = []
-    path = config.place(root)
-    if not path.is_file():
-        path.write_text(first_config(root, choice), encoding="utf-8")
-        changed.append(path.relative_to(root).as_posix())
+def _prepare(root: Path, choice: Choice) -> tuple[Files, Team, str, str]:
+    """Render the local changes once, including the files a different protection result could affect."""
+    files = Files(root)
+    name = config.place(root).relative_to(root).as_posix()
+    text = files.read(name)
+    if text is None:
+        text = first_config(root, choice)
         if choice.new:
-            changed += _standard(root, choice)
+            _standard(files, choice)
     elif choice.new or choice.stack:
-        raise ValueError(f"{path.name} is there already: --new and --stack are for the first setup. Change the "
+        raise ValueError(f"{name} is there already: --new and --stack are for the first setup. Change the "
                          "rules of the team in a task of an administrator")
-    team = config.load(root)
-    if not team.version:                    # an akasha.toml of Akasha 1.1.2 or older: this Akasha is the first pin
-        config.set_value(root, "team", "version", VERSION)
-        changed += [] if changed else [path.relative_to(root).as_posix()]
-        team = config.load(root)
-    if _ignore(root, team):
-        changed.append(".gitignore")
-    if _archive_ignore(root, team):
-        changed.append(f"{team.archive_dir}/.ignore")
-    for name, text in github.workflows(team).items():
-        target = root / name
-        if not target.is_file() or target.read_text(encoding="utf-8") != text:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8")
-            changed.append(name)
-    for name in github.leftovers(team):
-        target = root / name
-        if target.is_file() and target.read_text(encoding="utf-8").startswith("# Akasha installs"):
-            target.unlink()
-            changed.append(f"{name} (removed: the team does not need it now)")
-    return changed + codex.write(root, team.version) + claude.write(root, team.version)
+    if not config.parse(text).version:
+        text = config.with_value(text, "team", "version", VERSION)
+    team = config.parse(text)
+    _ignore(files, team)
+    _archive_ignore(files, team)
+    files.clients(team.version)
+    files.workflows(team)
+    files.server(team, name, text, team.server_rules)
+    files.check()
+    return files, team, name, text
 
 
-def run(root: Path, apply: bool = False, choice: Choice = Choice()) -> list[str]:
+def write_files(root: Path, choice: Choice = Choice()) -> list[str]:
+    """Write just the team files, keeping the version the administrator pinned."""
+    files, team, _, _ = _prepare(root, choice)
+    return files.write(team.archive_dir)
+
+
+def _preview(files: Files, team: Team, name: str, text: str, remote: bool) -> list[str]:
+    """Only reads. In particular no fetch, login cache, Git index, sparse checkout, installers or scripts."""
+    report = ["Dry run: no files or GitHub settings changed.", "Local setup:", *files.preview()]
+    if not remote:
+        return [*report, "GitHub: no GitHub origin, no remote changes."]
+    try:
+        rules, notes = github.preview(files.root, team)
+    except (RuntimeError, PermissionError, ValueError) as error:
+        raise RuntimeError("\n".join([*report, f"GitHub: {error}"])) from error
+    files.server(team, name, text, rules)
+    if files.preview() != report[2:]:
+        report += ["Local files if run with --apply:", *files.preview()]
+    return report + ["GitHub with --apply:", *notes]
+
+
+def _empty_origin(root: Path, branch: str) -> bool:
+    """A missing default branch is safe for first setup only when origin confirms it has no branches."""
+    if not repo.fetch(root, branch).returncode:
+        return False
+    heads = repo.git(root, "ls-remote", "--heads", "origin", timeout=60)
+    if heads.returncode == 0 and not heads.stdout.strip():
+        return True
+    raise RuntimeError(f"Could not fetch origin/{branch} to check for an existing team. "
+                       "Check the default branch and access, then retry setup. No setup files or settings changed.")
+
+
+def run(root: Path, apply: bool = False, choice: Choice = Choice(), *, dry_run: bool = False) -> list[str]:
+    if apply and dry_run:
+        raise ValueError("--dry-run and --apply cannot be used together")
+    files, team, name, text = _prepare(root, choice)
+    first, wanted = files.before[name] is None, team.version
     branch = repo.default_branch(root)
-    if repo.origin(root) and not config.place(root).is_file():
-        repo.fetch(root, branch)
-        if config.on_server(root, branch):
-            return [f"{branch} on the server already uses Akasha. Do not set it up again: pull it, git pull origin "
-                    f"{branch}"]
+    slug = repo.origin(root)
+    remote = bool(slug)
     report = []
-    # Before any file: a version without a release tag cannot install on the CI (once, also when write_files runs twice)
-    wanted = (config.load(root).version if config.place(root).is_file() else "") or VERSION
-    problem = version.release_problem(root, wanted) if repo.origin(root) else ""
-    if problem:
-        raise ValueError(problem)
+    if remote and dry_run and repo.gh_json(root, "api", f"repos/{slug}/branches?per_page=1") == []:
+        return ["Dry run: no files or GitHub settings changed.", "Local setup:", *files.preview(), NO_BRANCH]
+    empty = remote and first and not dry_run and _empty_origin(root, branch)
+    if empty and apply:
+        raise RuntimeError(NO_BRANCH)
+    if remote and first and not dry_run and not empty and config.on_server(root, branch):
+        return [f"{branch} on the server already uses Akasha. Do not set it up again: pull it, git pull origin "
+                f"{branch}"]
+    if remote and not dry_run:
+        problem = version.release_problem(root, wanted)
+        if problem:
+            raise ValueError(problem)
     if apply:
-        rules, problems = github.apply(root)
+        # Both outcomes must be representable before changing GitHub, even for a hand-edited TOML.
+        files.server(team, name, text, "github" if team.server_rules == "akasha" else "akasha")
+        files.check()
+        rules, problems = github.apply(root, team)
+        if problems:
+            raise RuntimeError("\n".join(f"GitHub: {item}" for item in problems))
+        files.server(team, name, text, rules)
         report.append(f"GitHub: server rules {rules}. " + ("GitHub stops a merge before the checks pass."
-                      if rules == "github" else "GitHub cannot protect the default branch on this plan: Akasha "
-                      "merges after the checks on each computer, and the watch reports a change that went around "
-                      "them. For protection before each merge, move to GitHub Pro or Team, or make the repository "
-                      "public, then run `akasha setup --apply` again."))
-        report += [f"GitHub: {item}" for item in problems]
-    first = not config.place(root).is_file()
-    changed = write_files(root, choice)
+                      if rules == "github" else "Akasha merges after the checks on each computer, and the watch "
+                      "reports changes that went around them."))
+    elif remote and not empty and team.server_rules != "akasha":
+        guarded = github.protected(root, team)
+        if guarded is False:
+            files.server(team, name, text, "akasha")
+            report.append(f"GitHub does not protect {branch} now, so Akasha merges after its own examination, and "
+                          "the watch reports a change that went around it. `akasha setup --apply` turns the "
+                          "protection on where the plan of GitHub allows it.")
+        elif guarded is None and files.before.get(github.WATCH_FILE) is not None:
+            raise RuntimeError(f"Cannot confirm protection of {branch}. Kept the watch. Retry setup later.")
+    if dry_run:
+        return _preview(files, team, name, text, remote)
+    try:
+        changed = files.write(team.archive_dir)
+    except (OSError, ValueError) as error:
+        earlier = "GitHub settings were applied. " if apply else ""
+        raise RuntimeError(f"{earlier}Local setup incomplete: {error}. Inspect the files and run setup again.") from error
     if first and choice.new:
         report += _new_notes(root, choice)
-    if not apply and repo.origin(root) and config.load(root).server_rules != "akasha" and \
-            github.protected(root, config.load(root)) is False:
-        # Until an administrator turns the protection on, nothing on GitHub stops a merge: Akasha and the watch do
-        config.set_server_rules(root, "akasha")
-        changed = list(dict.fromkeys(changed + [config.place(root).relative_to(root).as_posix()] + write_files(root)))
-        report.append(f"GitHub does not protect {branch} now, so Akasha merges after its own examination, and the "
-                      "watch reports a change that went around it. `akasha setup --apply` turns the protection on "
-                      "where the plan of GitHub allows it.")
     report += [f"wrote {name}" for name in changed] or ["the files of Akasha are up to date"]
-    report += record_notes(root, config.load(root))
     team = config.load(root)
+    report += record_notes(root, team)
     if not team.pins_policy:                          # an administrator answers once: [pins] policy
         found = pin_listings(root, team)
         if any(item.floating or item.unread for item in found):
@@ -292,7 +320,7 @@ def run(root: Path, apply: bool = False, choice: Choice = Choice()) -> list[str]
                           "= \"observe\" (known, and left), \"new\" (what is there stays, and no change adds "
                           "more), or \"all\" (each one is fixed; a raise of a version is then a task). A "
                           "library that others install keeps its ranges: choose \"observe\" there")
-    note = work.leave_out(repo.main_root(root) or root, config.load(root).archive_dir)
+    note = work.leave_out(repo.main_root(root) or root, team.archive_dir)
     report += [note] if note else []
     if wanted != VERSION:
         report.append(f"The team uses Akasha {wanted}, and this computer runs {VERSION}: the files pin {wanted}, and "
@@ -302,7 +330,9 @@ def run(root: Path, apply: bool = False, choice: Choice = Choice()) -> list[str]
     main = repo.main_root(root)
     in_task = main is not None and any(task.workcopy and Path(task.workcopy).resolve() == root.resolve()
                                        for task in all_local(main))
-    if changed and in_task:
+    if empty:
+        report.append(NO_BRANCH)
+    elif changed and in_task:
         report.append("Next: these files are in the work copy of the task. Run `akasha check <task>`, then land it.")
     elif changed:
         report.append(NEXT_STEPS if not apply else "Next: commit these files on a new branch, open a pull request, "
@@ -381,10 +411,60 @@ def _check_ready(root: Path, name: str, check: config.Check | None, guide: bool)
         status, detail = checks.shell(check.ready, root / check.cwd)
         last = detail.strip().splitlines()[-1][:120] if status != "PASS" and detail.strip() else ""
         return status == "PASS", f"the check {name} can run here{where}" + (f": {last}" if last else "")
-    program = _tool(checks.command(check)) if check else ""
+    command = checks.command(check) if check else ""
+    program = _tool(command)
     if program and program not in (".", "./") and not program.startswith(("./", ".\\")):
+        if check and (target := _python_module(command)):
+            interpreter, module = target
+            if not _runs(interpreter[0]):
+                return False, f"the program {interpreter[0]} of the check {name}{where}"
+            ready = _module_ready(root / check.cwd, interpreter, module)
+            return ready, f"the module {module} in {' '.join(interpreter)} for the check {name}{where}"
         return _runs(program), f"the program {program} of the check {name}{where}"
     return None
+
+
+def _python_module(command: str) -> tuple[list[str], str] | None:
+    """Recognize direct Python module checks. Do not replay arbitrary options or the check itself."""
+    try:
+        words = [item.strip('"\'') for item in shlex.split(command.split("&&")[0], posix=False)]
+    except ValueError:
+        return None
+    if not words or not re.fullmatch(r"(?:python(?:\d+(?:\.\d+)?)?|py)(?:\.exe)?", Path(words[0]).name, re.IGNORECASE):
+        return None
+    prefix = [words[0]]
+    if Path(words[0]).stem.lower() == "py" and len(words) > 1 and re.fullmatch(r"-3(?:\.\d+)?", words[1]):
+        prefix.append(words[1])
+    tail = words[len(prefix):]
+    if tail[:2] == ["-X", "utf8"]:
+        tail = tail[2:]
+    if len(tail) > 1 and tail[0] == "-m" and all(part.isidentifier() for part in tail[1].split(".")):
+        return prefix, tail[1]
+    return None
+
+
+def _module_ready(folder: Path, interpreter: list[str], module: str) -> bool:
+    """Locate modules and package entry points without importing or running the target."""
+    probe = """\
+from importlib.machinery import PathFinder
+import sys
+path = None
+parts = sys.argv[1].split('.')
+for i in range(1, len(parts) + 1):
+    name = '.'.join(parts[:i])
+    spec = PathFinder.find_spec(name, path)
+    if spec is None or (i < len(parts) and spec.submodule_search_locations is None):
+        sys.exit(1)
+    path = spec.submodule_search_locations
+if path is not None and PathFinder.find_spec(name + '.__main__', path) is None:
+    sys.exit(1)
+"""
+    try:
+        result = subprocess.run([*interpreter, "-B", "-c", probe, module], cwd=folder, capture_output=True,
+                                timeout=30, check=False)
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 def _runs(program: str) -> bool:

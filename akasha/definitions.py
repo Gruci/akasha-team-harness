@@ -8,7 +8,8 @@ It does not register a value of one screen only (a row number), or a helper insi
 
 A definition is registered when it is born:
 
-- each value row of a preview names a definition (`data-akasha-definition="<key>"`), or says `local`;
+- each value row of a preview names a definition (`data-akasha-definition="<key>"`), or says `local`. A new key
+  can be proposed before approval with `data-akasha-new-definition="true"` and must be registered in the build;
 - each new public entry (a name that an entry file of an area newly gives out, a new address of the server) is in the
   `entry` of a definition, or has a row `entry` in "Public changes" of the plan with the reason;
 - a new definition has a meaning, an implementation, and a test that are in the code.
@@ -25,6 +26,7 @@ import re
 import tomllib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
 
 from akasha import config
@@ -36,8 +38,6 @@ FILE = "akasha.definitions.toml"
 KEY = re.compile(r"[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)+")
 ADDRESS = re.compile(r"(?:[A-Z]+ )?/\S*")
 LOCAL = "local"
-_ROW = re.compile(r'<tr\b([^>]*\bdata-akasha-key="([^"]+)"[^>]*)>', re.I)
-_NAMED = re.compile(r'\bdata-akasha-definition="([^"]*)"', re.I)
 HEAD = '''# The definitions of the team: one meaning for each business value and each feature that more than one place uses.
 # Each person adds a block; only a task of an administrator changes or removes one. Keep the blocks in the order of
 # their keys, so that two tasks that add at the same time do not meet at the end of the file.
@@ -284,19 +284,55 @@ def change_problems(found: Listing, changed: Iterable[str], table: Iterable[tupl
     return problems
 
 
-def preview_problems(text: str, keys: Iterable[str]) -> list[str]:
-    """The value rows of a preview that name no definition: each row has data-akasha-definition="<key>" of a
-    definition of the list, or "local" for a value of this screen only."""
-    from akasha import spec
+class _ValueRows(HTMLParser):
+    """Read actual row attributes, preserving duplicates and ignoring examples in comments and attribute text."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.rows: list[tuple[list[str], list[str], list[str]]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag != "tr":
+            return
+        keys = [value or "" for attr, value in attrs if attr == "data-akasha-key"]
+        proposed = [value or "" for attr, value in attrs if attr == "data-akasha-new-definition"]
+        if keys or proposed:
+            names = [value or "" for attr, value in attrs if attr == "data-akasha-definition"]
+            self.rows.append((keys, names, proposed))
+
+
+def preview_problems(text: str, keys: Iterable[str], *, proposals: bool = True, final: bool = False) -> list[str]:
+    """Before approval, only an explicit proposal can name a key outside the list. After the build, check the
+    proposals against the actual list. Older records with no proposals retain their original checks."""
     known, problems = set(keys), []
-    for attributes, key in _ROW.findall(spec.plain(text)):
-        named = _NAMED.search(attributes)
-        if not named or not named.group(1).strip():
+    parser = _ValueRows()
+    parser.feed(text)
+    parser.close()
+    for row_keys, names, proposed in parser.rows:
+        if final and not proposed:
+            continue
+        if len(row_keys) != 1 or not row_keys[0].strip():
+            problems.append("Each value row needs exactly one nonempty data-akasha-key")
+            continue
+        key = row_keys[0]
+        name = names[0].strip() if names else ""
+        if not name:
             problems.append(f'{key}: the value row names no definition. Add data-akasha-definition="<key of '
                             f'{FILE}>" to the row, or "local" for a value of this screen only')
-        elif named.group(1).strip() != LOCAL and named.group(1).strip() not in known:
-            problems.append(f"{key}: {named.group(1).strip()} is no key of {FILE}. Use a key of the list, add the "
-                            'definition in this task, or write "local" for a value of this screen only')
+        elif len(names) != 1:
+            problems.append(f"{key}: each value row names exactly one definition")
+        elif proposed:
+            if not proposals:
+                problems.append(f"{key}: the team needs Akasha 2.4.2 or later to propose a new definition")
+            elif proposed != ["true"] or not KEY.fullmatch(name):
+                problems.append(f'{key}: use data-akasha-new-definition="true" only with a key like settlement.fee')
+            elif final and name not in known:
+                problems.append(f"{key}: register the proposed {name} in {FILE} with its meaning, implementation "
+                                "and tests. Keep the approved preview unchanged")
+        elif name != LOCAL and name not in known:
+            hint = ' For a new shared value use data-akasha-new-definition="true".' if proposals else ""
+            problems.append(f'{key}: {name} is no key of {FILE}. Use an existing key or "local" for a value of '
+                            f'this screen only.{hint}')
     return problems
 
 

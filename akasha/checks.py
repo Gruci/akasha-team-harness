@@ -269,12 +269,13 @@ def ci(team: Team, root: Path, base: str, author: str = "", head: str = "") -> R
     if start and config.shown(root, base) is not None:
         # The same function as `akasha check`. The plan comes from the records of the task of the pull request
         plan, is_task = evidence.plan_of(team, root, base, changed, head)
+        shown, own = evidence.preview_of(team, root, base, changed, head) if is_task else (None, ())
         from akasha import codemap, product
         maps = codemap.Pair(root, team, None, start)
         admin = author.lower() in team.admins + team.own_procedure
         try:
             status, why, notes = consistency.examine(team, root, start, None, plan, candidates=is_task, admin=admin,
-                                                     maps=maps)
+                                                     maps=maps, preview=shown)
         except (RuntimeError, OSError) as error:
             status, why, notes = "FAIL", f"Akasha could not compare the code: {error}", []
         result.status[consistency.CHECK] = status
@@ -282,7 +283,6 @@ def ci(team: Team, root: Path, base: str, author: str = "", head: str = "") -> R
         # The checks of the product: the same functions as `akasha check`
         # A pull request that is no task has no plan and no preview: the checks of the plan and of the proof are
         # NOT_NEEDED for it
-        shown, own = evidence.preview_of(team, root, base, changed, head) if is_task else (None, ())
         status_of, details, notes = product.run(product.Change(team, root, start, changed, maps, admin,
                                                                plan if is_task else None, shown, own))
         result.status.update(status_of)

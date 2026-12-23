@@ -13,7 +13,7 @@ from pathlib import Path
 
 from akasha import REPOSITORY, VERSION
 from akasha.codex import END, PRECEDENCE, START, with_block
-from akasha.guide import ARCHIVE, CORE
+from akasha.guide import ARCHIVE, CORE, JUDGMENT
 
 SETTINGS = ".claude/settings.json"
 MARKET = ".github/akasha"                        # the marketplace of the team: only an administrator changes .github/
@@ -34,6 +34,8 @@ This repository uses Akasha. Each change is an Akasha task: use the akasha-build
 change, or repair something, also for a small fix. {PRECEDENCE}
 
 {CORE}
+
+{JUDGMENT}
 
 {ARCHIVE}
 

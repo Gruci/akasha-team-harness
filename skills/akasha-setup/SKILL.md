@@ -11,13 +11,16 @@ gives the command written here as `akasha`. Talk with the person in their langua
 
 ## Steps
 
-1. Run `akasha doctor`. Repair each FIX line with the person before you continue, except the `akasha.toml` line,
-   which step 3 writes.
+1. Inspect the repository, manifests, CI and team instructions. Before a fetch, install or edit, run
+   `akasha setup --dry-run` with the intended setup options. Show the local and GitHub changes and any
+   conflicts. Preserve existing work. Resolve routine issues yourself. Stop on unclear ownership.
+   If GitHub has no branches, prepare the new project locally. Defer `--apply` until a default branch
+   exists and repeat the preview then. Never treat an unreachable repository as empty.
+   Run `akasha doctor` after the read-only preview when ready to proceed.
 2. If the own rules or hooks of the repository forbid changes in the main checkout, make a git worktree on a new
    branch first, and do steps 3 to 10 there.
-3. Ask first whether the repository starts now (it has no product code yet). If it does, ask which languages it
-   uses, which folder holds one feature (an area, for example `domains/*`), and which file of an area is its
-   entry for the other areas (for example `api.py`), then run `akasha setup --new --stack <languages> --areas
+3. For a new repository with no product code, infer the languages, areas and entry files where possible.
+   Group any missing decisions with those of step 6 before writing files. Run `akasha setup --new --stack <languages> --areas
    <folder> --entries <files>`: see "A repository that starts now" below. Else:
    Run `akasha setup`. It writes `akasha.toml` with the usual commands of each language, and the other files.
    Where GitHub does not protect the default branch now, it records `[server] rules = "akasha"` and adds the watch.
@@ -41,7 +44,8 @@ gives the command written here as `akasha`. Talk with the person in their langua
      (`git rm --cached`), else each teammate gets the permissions of one person;
    - a folder that the repository already ignores for work copies, for example `worktrees`: `akasha setup` proposes it
      as `[work] folder`.
-6. Ask the person these questions, one at a time, and write each answer into `akasha.toml`:
+6. Use the following checklist to prepare `akasha.toml`. Derive answers from the repository and present
+   only unresolved policy decisions together to the administrator. Never grant additional permissions by inference.
    - Who are the administrators? (GitHub names) → `[team] admins`. A team has only two roles: the administrators,
      who set up and maintain Akasha, and the teammates (each other person with write access), who approve the
      previews of their own requests. Nobody reviews a task, except a change of the structure: existing lines of
@@ -84,7 +88,8 @@ gives the command written here as `akasha`. Talk with the person in their langua
    - Does the repository already use the folder of `[work] folder` or branches that start with `akasha/`? →
      `[work]`.
 7. Run `akasha setup` again. It writes the workflow files from the answers.
-8. If the person administers the repository on GitHub, ask them to approve the GitHub changes, then run
+8. Preview the final settings with `akasha setup --dry-run`. Keep existing protections, labels and hooks.
+   Once the administrator has authorized these GitHub changes, run
    `akasha setup --apply`. It turns on the branch protection, or records that GitHub cannot protect the branch on
    this plan. Tell the person the result in simple words. If the person does not administer the repository, tell them
    to ask an administrator to run it on their own computer.
@@ -150,8 +155,8 @@ The first code of a repository becomes what each later task reads and copies. So
 first code, from fixed text and the answers of the administrator, never from the first AI.
 
 1. `akasha setup --new` writes `docs/architecture.md`. Its six rules are fixed text: do not change them and do
-   not add a rule of your own. Ask the administrator each line marked TODO, one at a time, with a proposal that
-   they answer with yes or no, and write the answers there: what each area keeps, where a request comes in and
+   not add a rule of your own. Fill TODO lines from established evidence. Group unresolved decisions with
+   the administrator's other questions. Record what each area keeps, where a request comes in and
    where the rules and the data are, the shared input and output, errors, tests, and known exceptions. A line
    about a framework names its source in the official documents, or it stays out.
 2. A direction of dependency that the guide names goes into `[boundaries]` too, so that the check sees the real

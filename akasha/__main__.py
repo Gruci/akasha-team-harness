@@ -26,7 +26,9 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="akasha", description=f"Akasha {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True)
     made = commands.add_parser("setup", help="an administrator sets up the repository")
-    made.add_argument("--apply", action="store_true", help="also change the GitHub settings (an administrator)")
+    action = made.add_mutually_exclusive_group()
+    action.add_argument("--apply", action="store_true", help="also change the GitHub settings (an administrator)")
+    action.add_argument("--dry-run", action="store_true", help="preview file changes and GitHub settings without writing")
     made.add_argument("--new", action="store_true", help="a repository that starts now: the definitions, the "
                       "structure guide, and the files that only an administrator changes")
     made.add_argument("--stack", default="", help="the languages, for example python,typescript")
@@ -191,14 +193,14 @@ def _map(root: Path, args) -> list[str]:
     if args.command == "find":
         from akasha import reuse
         return reuse.search(found, args.words)
-    try:
-        listed = definitions.parse(definitions.place(here).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        listed = []
     if args.definitions:
-        return [definitions.line_of(item) for item in listed] or \
-            [f"no definition in {definitions.FILE}" if flow.rules(root).definitions_on else
-             "the definitions are off: an administrator turns them on with [definitions] on = true"]
+        if not team.definitions_on:
+            return ["the definitions are off: an administrator turns them on with [definitions] on = true"]
+        try:
+            listed = definitions.parse(definitions.place(here).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            return [f"cannot read {definitions.FILE}: {error}"]
+        return [definitions.line_of(item) for item in listed] or [f"no definition in {definitions.FILE}"]
     if args.parts:
         return [f"{path}: {users} files in {areas} other areas import this file"
                 for path, users, areas in found.shared_parts()] or ["no component that more than one area uses"]
@@ -279,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
         choice = setup.Choice(args.new, tuple(item for item in args.stack.split(",") if item.strip()),
                               config.pattern(args.areas.rstrip("/")) if args.areas else "",
                               tuple(item.strip() for item in args.entries.split(",") if item.strip()))
-        print("\n".join(setup.run(Path(top) if top else root, args.apply, choice)))
+        print("\n".join(setup.run(Path(top) if top else root, args.apply, choice, dry_run=args.dry_run)))
         return 0
     if args.command == "doctor":
         found = setup.doctor(root)

@@ -14,9 +14,9 @@ CORE = """\
    at each stage (preview, plan, build) with the checked handoff. Use a separate reviewer when required.
 2. Read the relevant rules, decisions and examples in `akasha context`. Search `akasha find <words>` and inspect
    the public entry, its callers and tests. Use `akasha map` for ownership and `akasha names` for naming.
-3. Reuse an existing entry first. Extend it only for the same responsibility. Otherwise add the smallest local
-   implementation and explain the difference. Avoid speculative abstractions and duplicate business logic.
-4. Ask only for missing decisions that affect the outcome. Verify values and expected results at the source.
+3. Reuse an entry for the same business meaning. Verify examples at the source. Keep exceptions narrow.
+   Never ask people to classify or register knowledge. Test important rules even if mentioned only once.
+4. Ask about outcomes only for unresolved policy conflicts, cross-team scope or a new policy decision.
 5. When approval is required, only a message typed by the person approves. Never approve for the person.
    If several tasks wait, use `akasha ask <task> [<task> ...]` before asking about one or a group in chat.
    Ask once. Progress updates and worker notifications never need the same question. After approval, continue
@@ -24,6 +24,31 @@ CORE = """\
    Team routine policy records no personal approval.
 6. Edit only in the task work copy. Run `akasha check`, follow the requested reviews and run `akasha land`.
    Never merge manually, force a push, change .docs/state or weaken a check. Use `akasha help` for admin work."""
+
+JUDGMENT = """\
+## Business decisions
+
+Separate decisions even within a single request. A preference stays personal. A one-off exception expires
+with that output. A feature rule stays in that feature. Share a rule only where the same meaning is proven.
+Check how long it applies, who uses it, what changes if missed, whether it fits established policy
+and which example can prove it. Frequency sets no policy. Never widen an uncertain scope.
+
+Find the source screen and its callers. Retry the business noun or screen label if the full request misses.
+Compare purpose, period, units and exceptions. Check existing tests and an example where applying the
+wrong rule changes the outcome. Reuse the implementation and tests where the meanings match. Otherwise
+keep the change local and explain the difference.
+
+Count distinct outputs, including the requested one. One confirmed output keeps its value local.
+When a new output explicitly carries the same business value as an existing tested output, the two
+uses establish shared scope for that value. A shared function or a matching name alone is insufficient.
+Reuse a matching definition. If missing and the preview supports proposals, propose it now and link
+both outputs' tests during the approved build. Otherwise keep the link in code and tests. Changing an
+existing definition or extending team policy requires an administrator.
+
+When only future reuse is unclear, finish the current work within its established scope. If the result
+depends on a missing business decision, show the concrete difference and ask only about that difference.
+Briefly explain a consequential choice in the existing preview or summary. Attribute decisions only when
+their source is known. Keep required approvals intact."""
 
 APPROVALS = """\
 If several tasks wait in the same session, first ensure each selected version has been shown with

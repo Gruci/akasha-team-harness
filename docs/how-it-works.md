@@ -2,6 +2,15 @@
 
 ## The principle
 
+People decide business outcomes. The agent extracts the lasting rule and tests the case, even if it came
+up once. Personal preferences stay personal, one-off exceptions expire and screen-specific behavior stays
+on that screen. Verify duration, reach, impact, consistency and an independent example before sharing.
+Repeat requests alone do not set policy. Keep an uncertain decision within the scope the evidence supports.
+
+Ask only when a result depends on an unresolved policy conflict, a boundary across teams or a new policy.
+Show the difference in outcomes and keep registration, classification and storage with the agent. Explain
+the applied rule briefly when it affects the result. Required approvals still cover the agreed change.
+
 Start from the code and decisions the team already has. `akasha context` and `akasha start` share a bounded
 view of rules, definitions, decisions, entries and tests. `akasha find` expands that view. A matching name
 is a lead. Check the contract, actual usage and a test before extending code.
@@ -649,7 +658,8 @@ makes an empty one for it:
 | A conflict | Stops with CONFLICT. The next landing brings the latest default branch into the work copy and names the files |
 | The work copy changed during the landing | Stops with BLOCKED: the change needs its checks first |
 | The task changes existing lines of the core, and no administrator approved it | Stops with BLOCKED, and asks the administrators on the pull request once for each version of the work. The AI tells the person and lands again later |
-| A rule of the repository on GitHub asks for a review | Stops with BLOCKED at the end of the wait: Akasha asks for no review, except the approval of a core change, so an administrator removes the rule |
+| A rule of the repository on GitHub asks for a review | Follow the PR link, obtain the required review and run `akasha land <task>` again |
+| The team uses GitHub rules and protection cannot be confirmed | Wait without requesting a new merge. Run `akasha land <task>` after access recovers. A team explicitly using Akasha rules keeps its existing checks and watch |
 | Everything passed | Asks GitHub to merge the pull request as one squash commit, with the summary as its body. The task ends only when the pull request says that it is merged: until then Akasha deletes no branch and no work copy, sends no second request, brings no branch up to date, and says WAITING at the end of the wait with what it sees (a merge queue, or a GitHub that merges a moment later). Another head, a conflict, a draft, a failed check, or a change of the work copy ends that wait, and the landing judges the pull request anew. When no queue holds the pull request and it stays open, `akasha check <task>` and a new landing ask GitHub again |
 | `[deploy] workflow` is set | After the merge, waits for the deployment and says DEPLOYED, DEPLOY_FAILED, or DEPLOYING, or VERIFY_FAILED with `verify` (next row) |
 | `[deploy] verify` is set, and the deployment passed | Runs the command at the top of the main checkout. It passes: DEPLOYED. It fails: VERIFY_FAILED, and the AI asks an administrator and offers to undo the change |

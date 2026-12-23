@@ -140,7 +140,8 @@ def next_step(task: Task) -> str:
         return waits
     if task.status == "preview":
         if not forms.written(record(task, PREVIEW)):
-            return (f"Ask the person only what changes the result and what you cannot decide. Then write the preview "
+            return ("Ask the person only what changes the result and remains undecided after checking existing "
+                    "rules and examples. Never ask them to classify or register a rule. Then write the preview "
                     f"at {records(task)}/{PREVIEW}: the decisions, the look (an HTML mockup of the screen, or a diagram "
                     "of the flow and the data), the values from data with their source and formula, and the rules "
                     "with an example each (akasha-build step 2).")
@@ -643,10 +644,13 @@ def preview(root: Path, task_id: str, text: str = "", show: bool = True, again: 
         except RuntimeError:
             pass                                      # the next push sends it
         pr.update(root, task)
-    where = _open(opener, path, tree) if show else "without a window (--no-open)"
+    if show:
+        shown = (f"Showed {path} {_open(opener, path, tree)}. Akasha opened it for the person: open it nowhere "
+                 "else, and do not show this version again.")
+    else:
+        shown = f"Preview ready at {path}. No window was opened (--no-open). Show this version to the person once."
     renewed = " The preview changed after the approval, so the person approves it again." if changed else ""
-    return task, (f"Showed {path} {where}.{renewed} Akasha opened it for the person: open it nowhere else, and do "
-                  "not show this version again. If several tasks wait, bind the question with `akasha ask <task> ...` "
+    return task, (f"{shown}{renewed} If several tasks wait, bind the question with `akasha ask <task> ...` "
                   "first. Tell the person in simple words what they see, and ask them "
                   "in plain chat whether to build it like this, or what to change. When their own message approves "
                   f"it, run `akasha approve {task.id}`. Do not ask with AskUserQuestion or another choice tool: only a "
@@ -721,6 +725,11 @@ def brief(root: Path, task_id: str) -> str:
     return "\n".join(lines)
 
 
+def _proposals(team: Team) -> bool:
+    """The server must be able to check that the build registered a proposed definition."""
+    return not team.version or version.number(team.version) >= (2, 4, 2)
+
+
 def _examine_preview(root: Path, task: Task, path: Path) -> None:
     """The check of a preview before the person sees it: the box of the decisions, the specification (the rules,
     the values, the definitions), and the check of the team. ValueError with what to repair."""
@@ -734,7 +743,8 @@ def _examine_preview(root: Path, task: Task, path: Path) -> None:
         if found:
             raise ValueError(f"the preview {path} does not specify the change yet: " + "; ".join(found[:5]))
         if team.definitions_on:                       # each value of the screen names its definition, or is local
-            found = definitions.preview_problems(shown, _definition_keys(Path(task.workcopy)))
+            found = definitions.preview_problems(shown, _definition_keys(Path(task.workcopy)),
+                                                 proposals=_proposals(team))
             if found:
                 raise ValueError(f"the preview {path} does not name the definition of each value: "
                                  + "; ".join(found[:5]))
@@ -1001,10 +1011,13 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     maps = codemap.Pair(tree, team, root, base)       # the code now and before: each check of the product reads them
     admin = core.exempt(team, repo.me(root, kept=True))
     plan = None if quick.is_quick(task) else _text(record(task, PLAN))
+    page = record(task, PREVIEW)
+    shown = _text(page) if task.kind == "full" and forms.written(page) else None
     if not only or consistency.CHECK in only:         # before the commit: new code that the repository has already
         held = consistency.Found([], [])
         try:
-            found = consistency.examine(team, tree, base, root, plan, admin=admin, found_out=held, maps=maps)
+            found = consistency.examine(team, tree, base, root, plan, admin=admin, found_out=held, maps=maps,
+                                        preview=shown)
             if not only:                              # the board tells the other tasks which definitions it holds
                 task.defs = {key: value for key, value in (("adds", held.added), ("changes", held.changed)) if value}
                 task.stats["duplicates"] = max(held.duplicates, task.stats.get("duplicates", 0))
@@ -1012,8 +1025,6 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
         except (RuntimeError, OSError) as error:
             found = ("FAIL", f"Akasha could not compare the code: {error}", [])
         result.status[consistency.CHECK], result.details[consistency.CHECK], advice = found
-    page = record(task, PREVIEW)
-    shown = _text(page) if task.kind == "full" and forms.written(page) else None
     status, details, found_notes = product.run(product.Change(team, tree, base, changed, maps, admin, plan, shown,
                                                               own_records(task)), only)
     result.status.update(status)
@@ -1396,7 +1407,8 @@ def _forms(team: Team, task: Task) -> None:
                 listed = []
             words = [(item.label, item.aliases) for item in
                      definitions.touching(listed, task.scope, task.title, checks.matches)]
-        forms.put(record(task, PREVIEW), forms.preview(task.title, task.id, team.definitions_on, words))
+        forms.put(record(task, PREVIEW), forms.preview(task.title, task.id, team.definitions_on, words,
+                                                       proposals=_proposals(team)))
     else:                                             # a task without a screen, an agent task: no preview
         forms.put(record(task, PLAN), forms.NO_SCREEN_PLAN if task.stats.get("separate_decisions") else forms.PLAN)
     step_notes.put(task)

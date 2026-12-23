@@ -10,6 +10,7 @@ from akasha import boundaries, codemap, core, definitions, lines
 from akasha.checks import matches
 
 BUDGET = 2000
+START_CANDIDATES = 2
 MORE = "… more in akasha map <folder>, akasha map --definitions and akasha find <words>"
 TEST_NAME = re.compile(r"^(?:test_(.+)\.py|(.+)_test\.(?:py|go)|(.+)\.(?:test|spec)\.[cm]?[jt]sx?|(.+)Test\.(?:kt|java))$")
 
@@ -45,13 +46,15 @@ def guidance(found: codemap.Map, files: list[str]) -> list[str]:
     return result
 
 
-def related(found: codemap.Map, scope: list[str], title: str, search: bool = False) -> list[definitions.Definition]:
-    if not search and not found.team.definitions_on:
-        return []
+def definition_matches(found: codemap.Map, scope: list[str], title: str, search: bool = False
+                       ) -> tuple[list[definitions.Definition], list[definitions.Definition]]:
+    """Keep direct matches separate so a shared noun never sets the scope or takes a code suggestion at start."""
+    if not found.team.definitions_on:
+        return [], []
     try:
         items = definitions.parse(definitions.place(found.tree).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return []
+        return [], []
     selected = definitions.touching(items, scope, title, matches)
     if search:
         words = title.casefold().split()
@@ -59,7 +62,32 @@ def related(found: codemap.Map, scope: list[str], title: str, search: bool = Fal
             linked = " ".join((item.key, *item.words, item.meaning, *item.entry, *item.implementation, *item.tests))
             if item not in selected and any(word in linked.casefold() for word in words):
                 selected.append(item)
-    return selected
+    # A mixed-language request can contain only a fragment of a label, with a Korean particle.
+    # Suggest matches without changing which definitions the checks consider touched.
+    terms = set(re.findall(r"[가-힣]{2,}", title)) | codemap.korean_stems(title)
+    candidates = []
+    if terms and (search or not selected):
+        for item in items:
+            if item not in selected and any(terms.intersection(re.findall(r"[가-힣]{2,}", word))
+                                            for word in item.words):
+                candidates.append(item)
+                if not search and len(candidates) == START_CANDIDATES:
+                    break
+    return selected, candidates
+
+
+def related(found: codemap.Map, scope: list[str], title: str, search: bool = False) -> list[definitions.Definition]:
+    selected, candidates = definition_matches(found, scope, title, search)
+    return selected + candidates
+
+
+def definition_lines(items: list[definitions.Definition], *, tentative: bool = False) -> list[str]:
+    result = []
+    if tentative or len(items) > 1:
+        result.append("Possible meanings — compare the source screen, period and tests before choosing. "
+                      "Search order does not decide which rule applies." +
+                      (" Use akasha find <words> for more." if tentative else ""))
+    return result + [f"definition — {definitions.line_of(item)}" for item in items]
 
 
 def _choices(found: codemap.Map, title: str, scope: list[str], items: list[definitions.Definition]):
@@ -145,6 +173,6 @@ def suggestions(found: codemap.Map, title: str, scope: list[str], items: list[de
 def search(found: codemap.Map, words: list[str]) -> list[str]:
     title = " ".join(words)
     items = related(found, [], title, search=True)
-    result = [f"definition — {definitions.line_of(item)}" for item in items]
+    result = definition_lines(items)
     result += suggestions(found, title, [], items, codemap.FOUND)
     return result or [f"no public name fits {title}"]

@@ -30,7 +30,9 @@ PREVIEW = """\
      never builds them into the app. Read the files of [guides] preview first. -->
 
 <!-- 1. The decisions, at the very top: a title of one line (what changes), then each question that you asked with
-     the answer of the person, one line each, in plain words and never as a quote (this file goes into git). -->
+     the answer of the person, one line each, in plain words and never as a quote (this file goes into git).
+     Show the outcome and the condition that changes it first. If a business decision is missing, compare
+     examples varying only that condition. Keep technical evidence below. Never ask about registration. -->
 <section id="akasha-decisions">
 </section>
 
@@ -42,15 +44,21 @@ PREVIEW = """\
 
 <!-- 3. The values. Never make up a value that comes from data: read the source first. Mark each such value of the
      look with data-akasha-value="KEY", and give it one row here: where it comes from, how the source becomes the
-     value, its value now with the time that you read it, and the query or the command that gives it again.{definition} -->
+     value, its value now with the time that you read it, and the query or the command that gives it again.{definition}
+     Translate the summary into the person's language. Keep decisions and outcomes visible above it.
+     Remove this disclosure if the preview has no data values. -->
+<details><summary>How the amounts and values were calculated</summary>
 <section id="akasha-data"><table>
 <!-- <tr data-akasha-key="KEY"{named}><td data-akasha-field="source"></td><td data-akasha-field="formula"></td>
      <td data-akasha-field="value"></td><td data-akasha-field="check"></td></tr> -->
 </table></section>
+</details>
 
 <!-- 4. The rules: one row for each behavior that the person can notice (who sees it, a filter, an order, no data, a
      wrong entry), with one real case that a test can check as it is. data-akasha-from="person" marks a rule that
-     the person decided in an answer, "ai" a rule that you propose: show which is which on the page. -->
+     the person decided in an answer, "ai" a rule that you propose: show which is which on the page.
+     Give distinct output behaviors distinct keys, e.g. dashboard-after-close and csv-after-close.
+     Keep one-off exceptions separate from ongoing rules. Show where a consequential exception ends. -->
 <section id="akasha-rules"><table>
 <!-- <tr data-akasha-rule="KEY" data-akasha-from="person|ai"><td data-akasha-field="when"></td>
      <td data-akasha-field="then"></td><td data-akasha-field="example"></td></tr> -->
@@ -77,7 +85,9 @@ PLAN = """\
 <!-- A few lines: what the change does and why this way. Then the facts that the steps stand on, each with its file
      and line: how the code and the data work now, each caller and reader of what will change, and what `akasha map`
      and `akasha find <words>` showed. Cite the existing entry and a test or use. Reuse it first, extend it for
-     the same responsibility, or explain the smallest new implementation and why the closest match differs. -->
+     the same responsibility, or explain the smallest new implementation and why the closest match differs.
+     For a shared meaning, cite the uses, effective period, exclusions and a case that distinguishes it
+     from similar concepts. When future reuse is uncertain, keep the rule in the proven scope. -->
 
 ## Steps
 
@@ -136,7 +146,8 @@ NO_SCREEN_PLAN = PLAN.replace("## Approach", DECISIONS + "## Approach")
 IMPACT = """\
 # Impact
 
-<!-- One line for each changed file: who uses it (which screens, which code), and why no other screen changes. The
+<!-- First explain the visible change and who it affects. Label any unverified effect. Then give
+     one line for each changed file: who uses it (which screens, which code), and why no other screen changes. The
      reviewer reads this with the change itself. -->
 """
 
@@ -167,14 +178,22 @@ def put(path: Path, text: str) -> bool:
     return True
 
 
-def preview(title: str, task: str, definitions_on: bool = False, words: Iterable[tuple[str, tuple[str, ...]]] = ()) -> str:
+def preview(title: str, task: str, definitions_on: bool = False, words: Iterable[tuple[str, tuple[str, ...]]] = (),
+            *, proposals: bool = True) -> str:
     """The form of a preview. With the definitions on, a value row names its definition, and the form names the main
     word and the other words of each definition that the task touches."""
     named = [f"{label} ({', '.join(aliases)})" if aliases else label for label, aliases in words]
+    definition = ""
+    if definitions_on:
+        definition = (' Each row names an existing definition key, or "local" for a screen-only value.')
+        if proposals:
+            definition += (' Count the requested output. When it explicitly reuses the same value from an existing '
+                           'tested output and the list has no matching definition, propose one now. Put the new area.key in '
+                           'data-akasha-definition and add data-akasha-new-definition="true" on that row. '
+                           'Register it with the implementation and tests of both outputs in the approved build.')
     return PREVIEW.format(
         title=title.replace("<", "&lt;"), task=task,
-        definition=(" Each row names its definition: the key of akasha.definitions.toml, a new key that this task "
-                    "adds, or \"local\" for a value of this screen only." if definitions_on else ""),
+        definition=definition,
         named=' data-akasha-definition="KEY-OR-local"' if definitions_on else "",
         words=(f"; the main word of each definition, and its other words where a button or a title needs them: "
                f"{'; '.join(named)}" if named else ""))

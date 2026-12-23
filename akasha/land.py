@@ -92,8 +92,7 @@ def land(root: Path, task_id: str, wait: float = 0) -> tuple[str, list[str]]:
     stale = archive.sync(root, team, task)            # a landing that stopped between two steps continues from git
     if stale:
         return BLOCKED, [stale]
-    # No answer from GitHub is no protection: then Akasha merges itself, after its own examination
-    akasha_merges = team.server_rules == "akasha" or not github.protected(root, team)
+    akasha_merges = _merge_route(root, team)
     told: list[str] = []
     if task.status != "landing":
         if not gate(task) and records_only(task, team):
@@ -111,9 +110,22 @@ def land(root: Path, task_id: str, wait: float = 0) -> tuple[str, list[str]]:
             return state, told
         # The hand-over fetched: the rules of now decide which checks of the CI the merge waits for, and who merges
         team = rules(root)
-        akasha_merges = team.server_rules == "akasha" or not github.protected(root, team)
+        akasha_merges = _merge_route(root, team)
     state, lines = follow(root, team, load(root, task_id), deadline, akasha_merges)
     return state, told + lines
+
+
+def _merge_route(root: Path, team: Team) -> bool | None:
+    """True for a merge by Akasha, False for GitHub auto-merge. Unknown permits neither."""
+    if team.server_rules == "akasha":
+        return True
+    protected = github.protected(root, team)
+    return None if protected is None else not protected
+
+
+def _unknown_protection(task: Task) -> tuple[str, list[str]]:
+    return WAITING, [f"Could not confirm branch protection for {task.pr}. No new merge requested. "
+                     + AGAIN.format(task=task.id)]
 
 
 def _core(root: Path, team: Team, task: Task) -> str:
@@ -137,12 +149,14 @@ def _core(root: Path, team: Team, task: Task) -> str:
             f"keep those lines, run `akasha check {task.id}`, and land again")
 
 
-def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool) -> tuple[str, list[str]]:
+def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool | None) -> tuple[str, list[str]]:
     view = pr.view(root, task)
     if view is None:
         return WAITING, ["gh did not answer. " + AGAIN.format(task=task.id)]
     if view.get("state") != "OPEN":
         return "", []                                 # merged or closed on GitHub: follow ends the task
+    if akasha_merges is None:
+        return _unknown_protection(task)
     tree, branch = Path(task.workcopy), repo.default_branch(root)
     repo.fetch(root, branch)
     old = version.mismatch(rules(root).version, root=root)    # the rules after the fetch: a raise of the version counts
@@ -403,14 +417,14 @@ def _merge(root: Path, task: Task, view: dict) -> str:
         error[:200] or "gh failed"
 
 
-def follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: bool) -> tuple[str, list[str]]:
+def follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: bool | None) -> tuple[str, list[str]]:
     """Watch the pull request until it merges, a check fails, it conflicts, or the deadline passes."""
     notes: list[str] = []
     state, lines = _follow(root, team, task, deadline, akasha_merges, notes)
     return state, notes + lines
 
 
-def _follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: bool,
+def _follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: bool | None,
             notes: list[str]) -> tuple[str, list[str]]:
     tree = Path(task.workcopy)
     clock: dict = {}                                  # since when the first task of the line stands still
@@ -427,6 +441,8 @@ def _follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: 
         state, head = view.get("state"), str(view.get("headRefOid") or "")
         if state in (MERGED, CLOSED):
             return _finish(root, team, task, state, view, deadline)
+        if akasha_merges is None:
+            return _unknown_protection(task)
         gone = refresh(root, task)                    # what the other commands saved while this one waited
         if gone:
             return BLOCKED, [f"{gone} while the landing waited, so the landing stopped. `akasha status` tells where "
@@ -494,6 +510,9 @@ def _follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: 
                                  "result"]
         else:
             behind = _behind(root, view)
+            # A branch update can dismiss a review. Bring the PR current before requesting one.
+            if behind <= 0 and view.get("reviewDecision") == "REVIEW_REQUIRED":
+                return _late(task, view, states)
             passed = behind == 0 and all(value == "PASS" for value in states.values())
             if passed and agent.is_agent(task) and (missing := agent.missing(task)):
                 task.checks["asked"] = work.head(tree)                # `akasha result` shows this work
@@ -515,6 +534,8 @@ def _follow(root: Path, team: Team, task: Task, deadline: float, akasha_merges: 
                     trace.note(root, "brought_up_to_date", task=task.id)
                     task.checks["updates"] = int(task.checks.get("updates") or 0) + 1
                     save(root, task)
+                    if view.get("reviewDecision") == "REVIEW_REQUIRED":
+                        waits = "The branch was updated. Waiting for GitHub to refresh the review requirements"
             elif auto:
                 asked_auto = True
                 notes.extend(_auto_merge(root, task))
@@ -573,8 +594,12 @@ def _late(task: Task, view: dict, states: dict[str, str], waits: str = "") -> tu
     if waits:
         return WAITING, [f"{waits}. " + again]
     if view.get("reviewDecision") == "REVIEW_REQUIRED":
-        return BLOCKED, [f"a rule of the repository on GitHub, not of Akasha, asks for a review: {view.get('url')}. "
-                         f"Ask an administrator to remove it: `akasha help {task.id} \"<GitHub asks for a review>\"`"]
+        names = [person.get("login") or person.get("name") for person in view.get("reviewRequests") or []
+                 if isinstance(person, dict)]
+        requested = ", ".join(name for name in names if isinstance(name, str) and name)
+        who = f" Requested reviewers: {requested}." if requested else ""
+        return BLOCKED, [f"A repository rule on GitHub asks for a review: {view.get('url') or task.pr}.{who} "
+                         "Wait for the required review. " + again]
     rollup = view.get("statusCheckRollup") or []
     missing = [name for name, value in states.items() if value == "MISSING"]
     if missing:

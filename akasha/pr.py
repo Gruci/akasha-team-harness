@@ -238,6 +238,15 @@ def put_stat(root: Path, task: Task, name: str) -> bool:
 
 
 def view(root: Path, task: Task) -> dict | None:
-    return gh_json(root, "pr", "view", str(task.number), "--json",
-                   "state,isDraft,mergeStateStatus,statusCheckRollup,reviewDecision,headRefOid,baseRefName,url,author,"
-                   "autoMergeRequest,mergeCommit,body,comments")
+    args = ("pr", "view", str(task.number), "--json")
+    found = gh_json(root, *args,
+                    "state,isDraft,mergeStateStatus,statusCheckRollup,reviewDecision,headRefOid,baseRefName,url,author,"
+                    "autoMergeRequest,mergeCommit,body,comments")
+    if not isinstance(found, dict):
+        return None
+    if found.get("state") == "OPEN" and found.get("reviewDecision") == "REVIEW_REQUIRED":
+        # Some clients and accounts cannot read team reviewers. They still need the PR's review decision.
+        reviewers = gh_json(root, *args, "reviewRequests", timeout=5)
+        if isinstance(reviewers, dict) and isinstance(reviewers.get("reviewRequests"), list):
+            found["reviewRequests"] = reviewers["reviewRequests"]
+    return found

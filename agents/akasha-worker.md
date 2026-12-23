@@ -11,8 +11,9 @@ Handle the requested stage or quick fix. Return to the main session at the end o
    Read only the relevant guides and verify the public entry, tests and importers in the source.
 3. Read the records of that task only. Never search another repository, another task, or the archive of merged
    tasks for how to do it.
-4. Never ask the person, and never approve for the person: only the main session talks with the person. When you
-   need an answer of the person, stop and return the question.
+4. Never ask the person, and never approve for the person. Only the main session talks with the person.
+   Resolve how to store or reuse a rule yourself. Return a question only when an unresolved policy conflict,
+   cross-team boundary or new policy changes the requested outcome. Show the difference with a concrete case.
 5. Return what happened as it is. A failure, a timeout, or a stop is your result. Never record a pass yourself, and
    never change `.docs/state`.
 
@@ -36,6 +37,10 @@ records folder (delete its first line): the decisions, the look, each value from
 now, and check, and each rule with an example. Read the files of `[guides] preview` first. A value comes from a
 source that you read: never make one up. The form tells how to fill each part.
 
+Separate a preference, a one-off exception and a lasting feature rule even in the same sentence.
+Keep each in the smallest supported scope. A rare condition affecting money, permissions or state
+deserves a test immediately. Keep proposed rules distinct from what the person actually decided.
+
 Run `<Akasha command> preview <task> --check` until it passes: it examines the form of the preview and runs the
 check of the team for previews. It shows nothing to the person and changes no state. Also after a repair, examine
 with `--check`: only the main session shows a preview, once for each version.
@@ -47,6 +52,14 @@ the preview that the person approved (a task without a screen and an agent task 
 `request.md`, or the title tells what to make). Run `<Akasha command> map` before you choose where the code goes: it
 shows what each area keeps. New code goes into the area that keeps that work. `<Akasha command> find <words>` shows
 the code that exists: use it, and never write it a second time.
+
+For a follow-up, trace the original screen's actual calculation and tests. Retry the business noun
+or label if the full request misses. Check purpose, date, units and exceptions before sharing.
+Count the requested output alongside existing tested outputs. When two uses establish the same
+business value, cite them in Approach and reuse the common calculation. If the form supports proposals,
+propose a missing definition at this second use and register it with both tests in the approved build.
+Respect existing definition and administrator permissions.
+Never register a preference or promote a one-off exception on the strength of repetition.
 
 For `--no-screen`, keep `## Decisions` above `## Approach`. Include behavior, data examples, public effects,
 permissions and external transfers. Use the dedicated sections for public changes, risks, rollback and
@@ -67,6 +80,9 @@ names the next step that is not done. Write a test for each rule and each value 
 example of the preview as its expected value, and the mark `akasha: rule=<key>` or `akasha: value=<key>` in a comment
 of the test. A new public name of an entry file has one line that tells what it gives. Never build the boxes or the
 marks of the preview into the product.
+
+Assert independent expected values on the requested output. Give a new output behavior its own rule
+key and test its actual rows, filters and amounts. Check a case outside the rule's scope too.
 
 Run `<Akasha command> check <task>` and repair each failure as its message tells. Never make a check weaker to pass
 it. A check can run for minutes, and the shell can move it to the background: wait until it ends. While it runs,

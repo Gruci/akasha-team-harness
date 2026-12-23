@@ -36,6 +36,13 @@ long (`akasha check`). You judge what it cannot see.
 
 Read the code that the plan names. The plan is a work order: an AI that never saw the conversation builds from it.
 
+In R2 and R3, check the scope of business decisions. A preference stays personal and a one-off exclusion
+must expire. Before sharing a meaning, verify its consumers, effective period, units and exceptions.
+Matching names, repeated requests and a shared caller alone cannot establish that scope. Check the
+existing definition and administrator rules. If the requested output carries the same proven value
+as an existing output, check the link to both tests and whether a supported definition is missing.
+Keep these checks in the existing review. Preserve approved previews when fixing implementation details.
+
 | Item | It passes when |
 |:--|:--|
 | R1 Real | Each file, function, table, and caller that the plan names is in the code, and is as the plan tells (you read it). Each source of the box of the values is real, and its formula computes the value from it. Each step tells enough to build it without the conversation: no "TBD", no "later", no "as above" |
@@ -47,6 +54,11 @@ Read the code that the plan names. The plan is a work order: an AI that never sa
 
 Read the change itself: `git -C <work copy> diff $(git -C <work copy> merge-base HEAD origin/<default branch>)`,
 without the records folder. Read each changed file where you need its surroundings.
+
+In V1 and V2, check the requested output and a case outside its scope. For a new export, inspect the
+test exercising the export itself. A mark on an older screen test cannot prove the export. Verify its
+rows, filters and amounts against independent examples. For a cancellation after close, check both months
+and that the deduction occurs once. Equal totals can hide an incorrect month.
 
 | Item | It passes when |
 |:--|:--|

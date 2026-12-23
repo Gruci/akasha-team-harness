@@ -7,6 +7,9 @@ in any language. This page tells what happens, for the person who must understan
 
 ## What the administrator decides
 
+The agent reads the repository first and groups unresolved policy decisions into one request. This table
+is a checklist for the agent. People working on features do not maintain a separate knowledge base.
+
 | Question | Where it goes |
 |:--|:--|
 | Who are the administrators? Each other person with write access is a teammate | `[team] admins` |
@@ -28,7 +31,12 @@ a long list of rules on the first day stops each task.
 
 ## The steps
 
-1. `akasha doctor` shows what this computer needs.
+1. Start with `akasha setup --dry-run`. Include any intended `--new` options. Review the file list, GitHub
+   settings and conflicts before making changes. The preview does not fetch, install hooks or execute team scripts.
+   Use `akasha doctor` afterwards for computer readiness.
+   If GitHub has no branches yet, `akasha setup --new` can prepare the files locally. Initialize the default
+   branch before applying GitHub settings, then repeat the preview. A failed connection or a missing default
+   branch in a repository with other branches stops first setup.
 2. `akasha setup` writes the files:
 
    | File | Function |
@@ -48,11 +56,12 @@ a long list of rules on the first day stops each task.
    `akasha map --draft`, and correct the sheet of each area with the AI: its purpose in one line, the areas that it
    uses, and the tables that it writes. Each later task reads the map to find where its code goes, so the map comes
    before the other rules. `akasha map` shows it.
-4. The AI reads the own agent rules of the repository (below), asks the questions above, and writes the answers into
-   `akasha.toml`. Then `akasha setup` again.
-5. `akasha setup --apply` on the computer of an administrator of the GitHub repository. It turns on the branch
-   protection, the squash merge, the deletion of merged branches, and the labels, and the auto-merge where GitHub
-   protects the branch. Where GitHub refuses the protection because of the plan, it records `rules = "akasha"`.
+4. The AI keeps the team's existing rules and records the agreed settings in `akasha.toml`. Run `akasha setup` again.
+5. Review `akasha setup --dry-run` with the final settings. An administrator runs `akasha setup --apply`.
+   It can enable squash and auto-merge, create missing labels, and add required checks where safe. It preserves
+   existing labels and branch deletion preferences. If the policy cannot be read or preserved, stop and resolve
+   the reported issue. If GitHub declines a change, check the verified and pending steps before retrying.
+   Earlier remote changes may remain. Repeat the preview to see what still needs to change.
 6. Commit the files on a branch, open a pull request, wait for the required checks of the team, and merge it. Before
    this merge, the main checkout is free to change. After it, each change is a task.
 
@@ -86,8 +95,9 @@ a permission prompt: the hook of Akasha allows them, so a teammate does not need
 | Public, or private on GitHub Pro, Team, or Enterprise | GitHub: the required checks on an up-to-date branch, no force push |
 | Private on GitHub Free | Akasha on each computer merges only after its examination: the required checks passed on the current head, and the branch is up to date. The watch examines each push to the default branch and opens an issue for the administrators when a change went around the rules: no Akasha task, no approved preview, no passed plan review, no passed checks, a teammate's change of a part that only an administrator changes, or a teammate's change of existing lines of the core without an approval of an administrator. It also asks the rules of the code (`rules`, `code`, `ops`, `size`) of each commit again, with the team rules of the commit before it, and names what the commit breaks: a push without a pull request, a merge before the checks passed, and a merge of a pull request that was behind the default branch bring code that no check examined as it is now. There it reads no file in the folders of the records of the tasks, and the limit of the lines of one task is off: a push is no task. When GitHub makes no issue, the run of the watch fails, and its log holds the report. It changes no code |
 
-Akasha asks for no review of a pull request, except the approval of a core change (below). Where a rule of the
-repository on GitHub asks for one, the landing stops and names it, so that an administrator can remove the rule.
+GitHub review requirements remain in force alongside Akasha's core review. Obtain the review on the pull
+request and run `akasha land <task>` again. When a team using GitHub protection cannot confirm the current
+protection, the landing waits before making a new merge request. Retry after connectivity or access recovers.
 
 On GitHub Free, a person with write access can still merge by hand on GitHub. The watch tells it after the push. For
 protection before each merge, move to GitHub Pro or Team, or make the repository public, then run
@@ -154,7 +164,7 @@ rules, or update Akasha"). The committed `.claude/settings.json` turns the plugi
 team (its `ready` command, else its program).
 
 Codex needs Akasha as a package in the Python of its hooks: on Windows
-`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.1"`, elsewhere `python3 -m pip install …`.
+`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.2"`, elsewhere `python3 -m pip install …`.
 Codex runs Akasha as `py -3 -X utf8 -m akasha` on Windows and `python3 -m akasha` elsewhere. This install is the
 only one by hand: from Akasha 2.0.7 on, a session start of Codex installs the version of the team by itself (see
 "Change the rules, or update Akasha").
@@ -213,9 +223,13 @@ server is the judge of each change. Each computer runs it too. An Akasha of anot
 also of an administrator, starts no task, takes over no task, and hands no task over to the merge. A different patch
 triggers an update notice, and `akasha doctor` fails until the versions match.
 
-For 2.4.1, advance the team version and update clients before using [scope approval](how-it-works.md#a-task-without-a-screen).
+For 2.4.2, update both clients and the team pin, run `akasha setup --dry-run` and refresh the instructions
+with `akasha setup`. Resolve any customized file conflicts in the setup task. A team on an older version can
+continue existing approvals. Proposing a new shared definition in a preview requires a 2.4.2 or newer team.
+
+Since 2.4.1, advance the team version and update clients before using [scope approval](how-it-works.md#a-task-without-a-screen).
 A team still pinned to 2.4.0 keeps whole-plan approval even with a 2.4.1 client. After updating, run
-`akasha setup` with 2.4.1 to refresh the agent instructions, including the commands for parallel approvals.
+`akasha setup` with the team version to refresh the agent instructions, including the commands for parallel approvals.
 
 No computer takes a version that the team did not fix. `akasha setup` writes the version into two files beside
 `akasha.toml`:
@@ -223,7 +237,7 @@ No computer takes a version that the team did not fix. `akasha setup` writes the
 | File | What it names | Who reads it |
 |:--|:--|:--|
 | `.github/akasha/.claude-plugin/marketplace.json` | The release tag of the version, as the source of the plugin | Claude Code, on each computer |
-| `AGENTS.md` | The pip line with the tag (`@v2.4.1`) | Codex |
+| `AGENTS.md` | The pip line with the tag (`@v2.4.2`) | Codex |
 
 The workflows name no version: their install step reads `[team] version` of the checkout when it runs. The shared
 settings and `CLAUDE.md` name none either.
