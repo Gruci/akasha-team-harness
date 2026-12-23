@@ -2,9 +2,9 @@
 
 <div align="center">
 
-<img src="docs/readme/banner.svg" width="860" alt="Akasha lets your whole team build one product with AI: sales, operations, finance, and developers.">
+<img src="docs/readme/banner.svg" width="860" alt="Akasha · A team harness for Claude Code and Codex">
 
-<h3>Turn the exceptions your team knows by heart into product behavior and tests.</h3>
+<h3>Your team’s knowledge grows with the product you build together.</h3>
 
 <img src="https://img.shields.io/badge/version-2.4.2-7c3aed" alt="Version 2.4.2">
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license"></a>
@@ -15,48 +15,30 @@
 
 </div>
 
-Akasha is an open-source tool for teams building one product with Claude Code or Codex. People in finance, sales and operations can spot a mistake in a familiar example. The agent turns their correction into code and tests that teammates can find in the same GitHub repository.
+**Akasha is an open-source AI harness that carries your team’s decisions from one change to the next.** Teammates can use Claude Code and Codex in the same GitHub repository.
 
-## “We already closed December.”
+Describe the outcome you want. As you review the result, point out what needs to change. The agent puts those decisions into the product and writes tests that check the behavior your team expects, including important exceptions.
 
-In this fictional example, a finance specialist asks Claude Code to put December’s settlement fees on a dashboard. The preview shows **₩120,000**. It excludes every cancelled payment. The specialist spots a problem.
-
-> That payment was cancelled in January, after we closed December. Leave December alone and deduct the fee in January.
-
-The agent shows what happens if only the cancellation date changes. December payments total ₩25 million, one ₩1 million payment is cancelled, and the fee is 0.5%.
-
-| When the payment is cancelled | December fees | January adjustment for this payment |
-|---|---:|---:|
-| In December, before close | ₩120,000 | ₩0 |
-| In January, after December closes | **₩125,000** | **−₩5,000** |
-
-Once the specialist approves the revised preview, the agent applies the rule to the dashboard and adds tests for both cases. The specialist has no extra documentation to write or rules to register.
-
-**The next month, someone in operations asks Codex to export the dashboard fees to CSV.** The first change has merged into the same repository. Codex finds the dashboard calculation, reuses it and tests both cases against the CSV. This team has enabled [shared definitions](docs/team-config.md#definitions), so the agent links the calculation and tests that both features use under “Monthly settlement fees.”
-
-When the planning team asks for a sales performance report, the agent looks for the team's reporting rules first. If those rules settle the question, the agent follows them. If the treatment of cancellations is still open and affects the result, the agent asks about the difference.
-
-> Deducting the January cancellation from December sales would bring December fees down to ₩120,000. Should the sales report keep December at ₩125,000 as finance does, or deduct the fee from December?
-
-Akasha checks that tests reference the rules and values marked in a preview. Running the tests and reviewing the results establishes whether the amounts match the examples.
-
-* * *
+**The next task starts with what your team has already worked out.** A new teammate or a different agent can pick up that knowledge without a chat transcript or a separate round of documenting rules.
 
 ## How It Works
 
-<img src="docs/readme/with-and-without.svg" width="900" alt="Same request, same AI, different result. Without Akasha, the AI builds what it guessed, changes other screens on its own, breaks something that used to work, and goes live with nobody checking. With Akasha, the person approves exactly what they will get, only that gets built, changes to shared parts wait for a developer, and it goes live only when the team's checks pass.">
+### How does the team’s knowledge grow?
 
-Many people can do this at the same time without stepping on each other: [see how](#many-people-at-the-same-time).
+1. **Find existing decisions.** The agent examines how related features work and which outcomes the team has already tested.
+2. **Ask about outcomes.** When a request conflicts with an existing rule, its scope would change the result, or a new policy is needed, the agent shows the difference and asks for the decision.
+3. **Keep decisions in the product.** The agent implements the agreed behavior and tests important exceptions. A one-time exception stays with that task.
+4. **Reuse what applies.** Features that use the same business rule can share a tested implementation. Where the team uses [shared definitions](docs/team-config.md#definitions), the agent links the relevant features and tests.
+
+Each change follows the team’s approval and review process, even when [several people work in parallel](#many-people-at-the-same-time). Changing or expanding an existing policy requires an administrator.
 
 * * *
 
 ## How You Use It
 
-### Contribute an example
+### Working with your team
 
-Start with a discrepancy you recognize. You can add exceptions as you see the result.
-
-> When I rerun last month’s report, the total changes. Show me which payments made the difference.
+Describe the result you want in your own words. You can point out missing conditions when you see the preview. You do not need to document every rule and exception up front.
 
 - **Working directly in the repository?** [Join the team](#join-an-existing-team), describe the task and flag anything wrong in the preview. Asking for a change is separate from approving it.
 - **No repository access?** Share an anonymized example with a teammate who has access. They can open their own task. Your example does not count as your approval.
@@ -75,7 +57,7 @@ These examples cover direct teammate requests. The routine allowlist starts empt
 
 ## Quick Start
 
-> **Installing 2.4.2** · Check that the version is listed in [public releases](https://github.com/Gruci/akasha-team-harness/releases) before using the pinned command below.
+[2.4.2 downloads and release notes](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.4.2)
 
 One GitHub repository admin starts setup. You need Git, GitHub CLI (`gh`), Python 3.11+ and either Claude Code or Codex. Sign in with `gh auth login` and open the root of the target repository.
 
@@ -106,9 +88,7 @@ Install Git, GitHub CLI and Python 3.11+. Run `gh auth login` with a GitHub acco
 - **Claude Code** — In a terminal at the repository root, run `claude plugin marketplace add ./.github/akasha` and then `claude plugin install akasha@akasha`.
 - **Codex** — Use the install command in the repository's `AGENTS.md` for the version your team pinned. Open a new session and run `python3 -m akasha doctor`. On Windows use `py -3` in place of `python3`.
 
-Start with a real task in your own words.
-
-> Export the dashboard fees to CSV. Keep the filters and calculation rules used on screen.
+Open a new session and describe the change in your own words. The agent finds the team’s existing decisions and shows you the results that need your attention.
 
 ## Before rollout
 
@@ -121,17 +101,14 @@ Start with a real task in your own words.
 
 ## Under the Hood
 
-### Starting a change in 2.4.2
+### How the agent finds prior decisions
 
-`akasha start` surfaces relevant rules, business definitions, public entries, importers and tests.
-Reuse an existing entry first. Extend it when the new case serves the same responsibility. Add local code when
-the behavior really differs. For example, a monthly fee display can call the existing fee calculation and check
-its examples before rendering a value.
+At the start of each task, the agent looks up relevant team rules, business definitions, code, callers and tests.
+It checks whether the meaning and scope match, even when two features use the same term. The agent uses commands like these.
 
 ```sh
-akasha context "monthly fee" --scope domains/billing/fee.py
-akasha find fee
-akasha start "Fix a typo" --scope docs/help.md
+akasha context "access permissions"
+akasha find permissions
 ```
 
 | Actual change | Workflow |
