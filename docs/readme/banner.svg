@@ -1,31 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="260" viewBox="0 0 900 260" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="900" height="194" viewBox="0 0 900 194" role="img" aria-labelledby="title desc">
   <title id="title">Akasha</title>
-  <desc id="desc">Akasha helps teams reuse the decisions they make as they build a product together.</desc>
+  <desc id="desc">Team harness for Claude Code and Codex. Layers of team knowledge connect past decisions with new work.</desc>
   <defs>
-    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1e1b4b"/>
-      <stop offset="1" stop-color="#4c1d95"/>
+    <linearGradient id="night" x2="1" y2=".35">
+      <stop stop-color="#161535"/><stop offset=".65" stop-color="#30226d"/><stop offset="1" stop-color="#23194e"/>
     </linearGradient>
+    <radialGradient id="shine">
+      <stop stop-color="#8058ff" stop-opacity=".65"/><stop offset="1" stop-color="#6949fd" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="facet" x2=".9" y2=".8">
+      <stop stop-color="#b7a7ff"/><stop offset=".48" stop-color="#8661fb"/><stop offset="1" stop-color="#5939db"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#4028aa"/><stop offset=".49" stop-color="#6746e6"/><stop offset=".50" stop-color="#382694"/><stop offset="1" stop-color="#5039c6"/>
+    </linearGradient>
+    <linearGradient id="track">
+      <stop stop-color="#b5abff" stop-opacity="0"/><stop offset=".46" stop-color="#b5abff"/><stop offset=".8" stop-color="#ac91ff"/><stop offset="1" stop-color="#b5abff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="900" height="194" rx="22"/></clipPath>
+    <path id="spark" d="M0-16Q2-2 16 0Q2 2 0 16Q-2 2-16 0Q-2-2 0-16Z"/>
+    <g id="layer" stroke-linejoin="round">
+      <path d="M-107 0v8q0 4 6 7l89 38q12 5 24 0l89-38q6-3 6-7V0" fill="url(#side)" stroke="#a092ff"/>
+      <path d="M-101-6-12-44Q0-49 12-44L101-6Q113 0 101 6L12 44Q0 49-12 44L-101 6Q-113 0-101-6Z" fill="url(#facet)" stroke="#dfd8ff" stroke-width="1.6"/>
+    </g>
   </defs>
-  <rect width="900" height="260" rx="24" fill="url(#background)"/>
-  <circle cx="820" cy="40" r="120" fill="none" stroke="#a78bfa" stroke-opacity="0.18" stroke-width="2"/>
-  <circle cx="820" cy="40" r="80" fill="none" stroke="#a78bfa" stroke-opacity="0.12" stroke-width="2"/>
-  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
-    <text x="48" y="86" font-size="54" font-weight="700" fill="#ffffff">Akasha</text>
-    <text x="50" y="116" font-size="14" font-weight="600" letter-spacing="2" fill="#c4b5fd">TEAM HARNESS · V2.4.2</text>
-    <text x="48" y="150" font-size="21" fill="#ede9fe">Each change builds on what your team already knows.</text>
-    <g stroke="#a78bfa" stroke-width="1.5">
-      <rect x="48" y="178" width="170" height="36" rx="18" fill="#ffffff" fill-opacity="0.1"/>
-      <rect x="232" y="178" width="170" height="36" rx="18" fill="#ffffff" fill-opacity="0.1"/>
-      <rect x="416" y="178" width="170" height="36" rx="18" fill="#ffffff" fill-opacity="0.1"/>
-      <rect x="600" y="178" width="170" height="36" rx="18" fill="#ffffff" fill-opacity="0.22"/>
+  <g clip-path="url(#frame)">
+    <path fill="url(#night)" d="M0 0H900V194H0Z"/>
+    <ellipse cx="665" cy="98" rx="245" ry="180" fill="url(#shine)"/>
+    <g stroke="url(#track)" fill="none" stroke-width="1.5">
+      <path d="M350 47H472C517 47 527 109 586 109H730C804 109 811 39 923 39"/>
+      <path d="M331 170H463C515 170 524 84 588 84H742C803 84 815 152 938 152"/>
+      <path d="M392 122H476C520 122 535 57 614 57H736C784 57 792 111 924 111"/>
+      <path d="M426 14H496C553 14 543 137 634 137H724C819 137 796 75 930 75" stroke-dasharray="3 6"/>
     </g>
-    <g font-size="15" font-weight="600" fill="#f5f3ff" text-anchor="middle">
-      <text x="133" y="201">Decisions</text>
-      <text x="317" y="201">Implementation</text>
-      <text x="501" y="201">Tests</text>
-      <text x="685" y="201">Reuse</text>
+    <g fill="#a692fb">
+      <circle cx="430" cy="47" r="3"/><circle cx="492" cy="161" r="4"/><circle cx="817" cy="77" r="3"/>
+      <circle cx="859" cy="111" r="3"/><circle cx="792" cy="30" r="2"/><circle cx="549" cy="45" r="2"/>
+      <circle cx="394" cy="96" r="2"/><circle cx="788" cy="170" r="2"/><circle cx="576" cy="165" r="2"/>
     </g>
-    <text x="48" y="242" font-size="14" fill="#c4b5fd">A shared foundation for teammates using Claude Code and Codex</text>
+    <g fill="#82f7df">
+      <use xlink:href="#spark" transform="translate(520 85) scale(.64)"/>
+      <use xlink:href="#spark" transform="translate(806 127) scale(.84)"/>
+      <circle cx="473" cy="122" r="3.5"/><circle cx="837" cy="55" r="3"/>
+    </g>
+    <g transform="translate(665 62)">
+      <use xlink:href="#layer" y="56"/>
+      <use xlink:href="#layer" y="28"/>
+      <use xlink:href="#layer"/>
+      <path d="M-77 0 0-33 77 0 0 33Z" fill="none" stroke="#e7e1ff" stroke-dasharray="2 4"/>
+      <use xlink:href="#spark" transform="scale(2.6 1.36)" fill="#fff"/>
+      <use xlink:href="#spark" transform="translate(33 -10) scale(.55 .38)" fill="#b8fff3"/>
+    </g>
+    <g fill="#fff">
+      <use xlink:href="#spark" transform="translate(750 22) scale(.42)"/>
+      <circle cx="578" cy="32" r="2.5"/><circle cx="827" cy="150" r="2"/>
+    </g>
+    <g font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+      <text x="47" y="47" fill="#c1b8ff" font-size="15" font-weight="600" letter-spacing="2.5">TEAM HARNESS · V2.4.2</text>
+      <text x="43" y="118" fill="#fff" font-size="72" font-weight="700" letter-spacing="-3.5">Akasha</text>
+      <text x="47" y="158" fill="#e0dcff" font-size="21" font-weight="500">Claude Code <tspan fill="#87f0dd">+</tspan> Codex</text>
+    </g>
   </g>
 </svg>

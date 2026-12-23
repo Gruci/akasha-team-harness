@@ -75,10 +75,10 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans","Malgun
 <text x="950" y="564" class="commit" text-anchor="middle">#44</text>
 <text x="950" y="582" class="how" text-anchor="middle">Batch fix</text>
 
-<!-- Sales: the person approves the preview at the start; the task merges after #41 and #42, so it updates from main first -->
+<!-- Team A: the person approves the preview at the start; the task merges after #41 and #42, so it updates from main first -->
 <rect x="24" y="234" width="160" height="70" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
 <circle cx="44" cy="254" r="5" fill="#f0883e"/>
-<text x="56" y="259" class="name">Sales</text>
+<text x="56" y="259" class="name">Team A</text>
 <text x="38" y="279" class="small">“Add a CSV download”</text>
 <text x="38" y="296" class="who">✓ approves the preview</text>
 <rect x="268" y="252" width="560" height="34" rx="17" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
@@ -106,10 +106,10 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans","Malgun
 <text x="850" y="564" class="commit" text-anchor="middle">#43</text>
 <text x="850" y="582" class="how" text-anchor="middle">CSV download</text>
 
-<!-- Operations: it starts where Sales starts, so the two build steps stand in one column -->
+<!-- Team B: it starts where Team A starts, so the two build steps stand in one column -->
 <rect x="24" y="320" width="160" height="70" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
 <circle cx="44" cy="340" r="5" fill="#f0883e"/>
-<text x="56" y="345" class="name">Operations</text>
+<text x="56" y="345" class="name">Team B</text>
 <text x="38" y="365" class="small">“Show the batch status”</text>
 <text x="38" y="382" class="who">✓ approves the preview</text>
 <rect x="268" y="338" width="428" height="34" rx="17" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
@@ -134,7 +134,7 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans","Malgun
 <text x="750" y="564" class="commit" text-anchor="middle">#42</text>
 <text x="750" y="582" class="how" text-anchor="middle">Batch status</text>
 
-<!-- Sales and Operations plan the same file: each AI reads the other's change first; no person decides anything -->
+<!-- Team A and Team B plan the same file: each AI reads the other's change first; no person decides anything -->
 <path d="M529,288 L529,336" stroke="#8b949e" stroke-width="1.5" stroke-dasharray="3 4"/>
 <rect x="484" y="302" width="90" height="20" rx="10" fill="#0d1117" stroke="#8b949e"/>
 <text x="529" y="316" class="tag" text-anchor="middle">⇅ same file</text>
@@ -142,7 +142,7 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans","Malgun
 
 <rect x="24" y="406" width="160" height="70" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
 <circle cx="44" cy="426" r="5" fill="#f0883e"/>
-<text x="56" y="431" class="name">Finance</text>
+<text x="56" y="431" class="name">Team C</text>
 <text x="38" y="451" class="small">“Add a monthly total”</text>
 <text x="38" y="468" class="who">✓ approves the preview</text>
 <rect x="216" y="424" width="428" height="34" rx="17" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
@@ -167,7 +167,7 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans","Malgun
 <text x="650" y="564" class="commit" text-anchor="middle">#41</text>
 <text x="650" y="582" class="how" text-anchor="middle">Monthly total</text>
 
-<!-- main after #41 and #42 goes into the later Sales task before its merge -->
+<!-- main after #41 and #42 goes into the later Team A task before its merge -->
 <path d="M766,532 L766,290" stroke="#3fb950" stroke-width="2" fill="none" marker-end="url(#up)"/>
 <circle r="3.5" fill="#3fb950" class="dot"><animateMotion dur="4s" begin="-0.5s" repeatCount="indefinite" path="M766,538 L766,290"/></circle>
 <text x="773" y="516" class="gh">#41 · #42</text>

@@ -17,18 +17,15 @@
 
 **Akasha is an open-source AI harness that carries your team’s decisions from one change to the next.** Teammates can use Claude Code and Codex in the same GitHub repository.
 
-Describe the outcome you want. As you review the result, point out what needs to change. The agent puts those decisions into the product and writes tests that check the behavior your team expects, including important exceptions.
+<img src="docs/readme/team-knowledge.svg" width="900" alt="A teammate points out a requirement. The agent implements and tests it. Another teammate can reuse that behavior where the same rule applies.">
 
 **The next task starts with what your team has already worked out.** A new teammate or a different agent can pick up that knowledge without a chat transcript or a separate round of documenting rules.
 
 ## How It Works
 
-### How does the team’s knowledge grow?
-
-1. **Find existing decisions.** The agent examines how related features work and which outcomes the team has already tested.
-2. **Ask about outcomes.** When a request conflicts with an existing rule, its scope would change the result, or a new policy is needed, the agent shows the difference and asks for the decision.
-3. **Keep decisions in the product.** The agent implements the agreed behavior and tests important exceptions. A one-time exception stays with that task.
-4. **Reuse what applies.** Features that use the same business rule can share a tested implementation. Where the team uses [shared definitions](docs/team-config.md#definitions), the agent links the relevant features and tests.
+- **The agent checks first.** It examines related features and tests, then reuses a verified implementation where the same business rule applies.
+- **People decide what should happen.** If a request conflicts with a rule, the scope is unclear and affects the outcome, or a new policy is needed, the agent shows the difference and asks about that decision.
+- **Decisions stay in the product.** The agent implements the agreed behavior and tests important exceptions. A one-time exception stays with its task. Where the team uses [shared definitions](docs/team-config.md#definitions), the agent links the relevant features and tests.
 
 Each change follows the team’s approval and review process, even when [several people work in parallel](#many-people-at-the-same-time). Changing or expanding an existing policy requires an administrator.
 
