@@ -17,7 +17,7 @@
 
 **Akasha is an open-source AI harness that carries your team’s decisions from one change to the next.** Teammates can use Claude Code and Codex in the same GitHub repository.
 
-<img src="docs/readme/team-knowledge.svg" width="900" alt="A teammate points out a requirement. The agent implements and tests it. Another teammate can reuse that behavior where the same rule applies.">
+<img src="docs/readme/team-knowledge.svg" width="1000" alt="The first task leaves a tested rule. The next task reuses the implementation when the meaning matches and checks both features. Another team can reuse the rule or keep different behavior separate. Ask only when missing evidence affects the result.">
 
 **The next task starts with what your team has already worked out.** A new teammate or a different agent can pick up that knowledge without a chat transcript or a separate round of documenting rules.
 

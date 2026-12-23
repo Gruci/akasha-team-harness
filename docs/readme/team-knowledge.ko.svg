@@ -1,125 +1,129 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     width="900" height="258" viewBox="0 0 900 258" role="img" aria-labelledby="title desc">
-  <title id="title">팀의 업무 기준이 다음 작업으로 이어지는 과정</title>
-  <desc id="desc">팀원이 시안에서 짚은 기준을 AI가 제품에 반영하고 테스트합니다. 다른 팀원의 다음 작업에도 같은 기준이 필요하면 검증한 동작을 다시 씁니다.</desc>
-  <defs>
-    <style>
-      text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; text-anchor: middle; }
-      .paper { fill: #f6f5fd }
-      .ink { fill: #262049; font-size: 23px; font-weight: 700; letter-spacing: -.65px }
-      .detail { fill: #514b6e; font-size: 16.5px; letter-spacing: -.3px }
-      .guide { stroke: #8172c1 }
-      @media (prefers-color-scheme: dark) {
-        .paper { fill: #1c1b32 }
-        .ink { fill: #f6f4ff }
-        .detail { fill: #d6d2ec }
-        .guide { stroke: #afa1ed }
-      }
-      @media (max-width: 600px) {
-        .detail { display: none }
-        .ink { font-size: 32px; transform: translateY(13px) }
-      }
-    </style>
-    <linearGradient id="purple" x1="0" x2=".9" y1="0" y2="1">
-      <stop stop-color="#9273ff"/><stop offset="1" stop-color="#5a36ce"/>
-    </linearGradient>
-    <linearGradient id="mint" x2=".9" y2="1">
-      <stop stop-color="#36c6b5"/><stop offset="1" stop-color="#0a8a81"/>
-    </linearGradient>
-    <g id="rule">
-      <rect x="-18" y="-18" width="36" height="36" rx="11" fill="url(#purple)"/>
-      <path d="M0-12Q1-1 12 0Q1 1 0 12Q-1 1-12 0Q-1-1 0-12Z" fill="white"/>
-    </g>
-    <g id="window">
-      <rect x="2" y="5" width="151" height="105" rx="12" fill="#c6bdef"/>
-      <rect width="151" height="105" rx="12" fill="#fff" stroke="#8172b7" stroke-width="1.8"/>
-      <path d="M1 24H150" stroke="#dddaf2" stroke-width="1.5"/>
-      <g fill="#b9b2d9"><circle cx="14" cy="13" r="3"/><circle cx="24" cy="13" r="3"/><circle cx="34" cy="13" r="3"/></g>
-      <rect x="12" y="35" width="127" height="57" rx="8" fill="#f0edff"/>
-      <use xlink:href="#rule" x="40" y="63"/>
-      <path d="M72 56H122 M72 69H105" stroke="#9788d5" stroke-width="6" stroke-linecap="round"/>
-    </g>
-    <g id="check">
-      <circle r="17" fill="#fff"/>
-      <circle r="14" fill="#078578"/>
-      <path d="M-6 0-1 5 7-5" stroke="white" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
-    <g id="link" class="guide" stroke-width="2.7" stroke-linecap="round" fill="none">
-      <path d="M-28 0H28m-9-9 9 9-9 9"/>
-    </g>
-    <g id="sheet">
-      <rect width="143" height="92" y="5" rx="11" fill="#aca0e5"/>
-      <rect width="143" height="92" rx="11" fill="#ece7ff" stroke="#8f7ddb" stroke-width="2"/>
-    </g>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="522" viewBox="0 0 1000 522" role="img" aria-labelledby="title desc">
+<title id="title">팀의 업무 기준이 쌓이고 다시 쓰이는 과정</title>
+<desc id="desc">첫 기능의 업무 기준을 구현하고 테스트합니다. 다음 기능도 같은 기준을 쓰면 기존 구현을 재사용하고 두 기능을 검증합니다. 다른 팀의 기준이 다르면 분리하고, 근거가 부족해 결과가 달라질 때만 그 차이를 묻습니다.</desc>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",Helvetica,Arial,sans-serif;fill:#e6edf3}
+.title{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.legend{font-size:14px;font-weight:500}
+.label{font-size:14px;font-weight:600;letter-spacing:.04em;fill:#9da7b3}
+.name{font-size:17px;font-weight:650}
+.small{font-size:14px;fill:#a5aebc}
+.step{font-size:15.5px;font-weight:500}
+.route{font-size:15px;font-weight:600;fill:#c9d1d9}
+.carry{font-size:14px;fill:#7ee787}
+.green{fill:#7ee787}
+.orange{fill:#f0b072}
+.lilac{fill:#c4b5fd}
+.wire{stroke:#697583;stroke-width:1.65;fill:none;marker-end:url(#head)}
+.return{stroke:#3fb950;stroke-width:1.8;fill:none;marker-end:url(#back)}
+@media (prefers-reduced-motion:reduce){.dot{display:none}}
+</style>
+<defs>
+<marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#7e8997"/></marker>
+<marker id="back" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#3fb950"/></marker>
+</defs>
+<rect width="1000" height="522" rx="14" fill="#0d1117"/>
+<text x="25" y="39" class="title">팀의 업무 기준이 쌓이고 다시 쓰이는 과정</text>
+<rect x="214" y="62" width="555" height="440" rx="14" fill="#131620" stroke="#a78bfa" stroke-width="1.5"/>
+<circle cx="648" cy="33" r="4.5" fill="#f0883e"/>
+<text x="660" y="38" class="legend" text-anchor="start">사람의 판단</text>
+<circle cx="784" cy="33" r="4.5" fill="#a78bfa"/>
+<text x="796" y="38" class="legend" text-anchor="start">AI 작업</text>
+<circle cx="875" cy="33" r="4.5" fill="#3fb950"/>
+<text x="887" y="38" class="legend" text-anchor="start">검증된 기준</text>
+<text x="25" y="87" class="label" text-anchor="start">작업 요청</text>
+<text x="231" y="87" class="label lilac" text-anchor="start">AKASHA</text>
+<text x="814" y="87" class="label" text-anchor="start">작업 결과</text>
 
-  <rect class="paper" width="900" height="258" rx="22"/>
-  <g fill="#6e54d7" opacity=".12">
-    <ellipse cx="151" cy="160" rx="96" ry="8"/>
-    <ellipse cx="450" cy="160" rx="96" ry="8"/>
-    <ellipse cx="749" cy="160" rx="96" ry="8"/>
-  </g>
-  <use xlink:href="#link" x="299" y="94"/>
-  <use xlink:href="#link" x="601" y="94"/>
+<!-- 첫 기능 -->
+<rect x="24" y="98" width="166" height="60" rx="9" fill="#161b22" stroke="#39424e"/>
+<circle cx="41" cy="120" r="4.2" fill="#79c0ff"/>
+<text x="53" y="125" class="name" text-anchor="start">첫 기능</text>
+<text x="37" y="146" class="small" text-anchor="start">A팀 · Claude Code</text>
+<path d="M190 128H230" class="wire"/>
+<path d="M386 128H412" class="wire"/>
+<path d="M568 128H594" class="wire"/>
+<path d="M750 128H786" class="wire"/>
+<circle r="3.5" fill="#79c0ff" class="dot" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" keyTimes="0;0.01;0.180;1" keyPoints="0;0;1;1" calcMode="linear" path="M190 128H787"/><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.01;0.02;0.17;0.180;1"/></circle>
+<rect x="234" y="109" width="152" height="38" rx="7" fill="#2a1d0f" stroke="#f0b072" stroke-width="1.25"/>
+<text x="310" y="133.4" class="step orange" text-anchor="middle">업무 기준 결정</text>
+<rect x="416" y="109" width="152" height="38" rx="7" fill="#191e2a" stroke="#455063" stroke-width="1.25"/>
+<text x="492" y="133.4" class="step" text-anchor="middle">기능에 반영</text>
+<rect x="598" y="109" width="152" height="38" rx="7" fill="#191e2a" stroke="#455063" stroke-width="1.25"/>
+<text x="674" y="133.4" class="step" text-anchor="middle">예외까지 테스트</text>
+<circle cx="797" cy="128" r="7" fill="#0d1117" stroke="#3fb950" stroke-width="2.4"/>
+<text x="814" y="126" class="name green" text-anchor="start">기능별 기준</text>
+<text x="814" y="147" class="small" text-anchor="start">한 기능에서 검증</text>
+<path d="M797 136V172q0 10-10 10H321q-10 0-10 10V219" class="return"/>
+<circle r="3.5" fill="#56d364" class="dot" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" keyTimes="0;0.180;0.325;1" keyPoints="0;0;1;1" calcMode="linear" path="M797 136V172q0 10-10 10H321q-10 0-10 10V219"/><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.180;0.190;0.315;0.325;1"/></circle>
+<rect x="428" y="170" width="252" height="24" fill="#131620"/>
+<text x="554" y="187" class="carry" text-anchor="middle">다음 작업에서 구현과 테스트 확인</text>
 
-  <!-- The person points out a requirement in the preview. -->
-  <g transform="translate(44 29)">
-    <use xlink:href="#window" x="51" y="4"/>
-    <path d="M149 76 155 107 163 98 174 111 181 105 170 92 182 88Z" stroke="#fff" stroke-linejoin="round" stroke-width="2.5" fill="#302662"/>
-    <path d="M27 67C19 37 62 32 66 57L77 98 17 101Z" fill="#312650"/>
-    <path d="M37 74V92L31 99 51 111 59 95 54 91V77Z" fill="#eb986c"/>
-    <path d="M34 62Q36 49 53 52L63 59 65 69 69 75 65 77Q64 90 53 87 34 84 34 62Z" fill="#ffbf8d"/>
-    <path d="M30 75Q20 49 43 44 67 40 69 61 60 62 48 55 46 67 38 73Z" fill="#312650"/>
-    <circle cx="39" cy="72" r="4.6" fill="#ffbf8d"/>
-    <circle cx="59" cy="68" r="1.7" fill="#312650"/>
-    <path d="M58 78q3 2 6 0" stroke="#a15348" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-    <path d="M4 128Q5 94 35 90C39 97 50 98 56 91Q78 96 82 128Z" fill="url(#purple)"/>
-    <path d="M58 105 77 115 92 99" fill="none" stroke="#754fe7" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M93 99 99 91 100 83M98 94 104 91" stroke="#ffb87e" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <path d="M24 127 25 112" stroke="#502fba" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  </g>
+<!-- 관련 기능 추가 -->
+<rect x="24" y="212" width="166" height="60" rx="9" fill="#161b22" stroke="#39424e"/>
+<circle cx="41" cy="234" r="4.2" fill="#79c0ff"/>
+<text x="53" y="239" class="name" text-anchor="start">관련 기능 추가</text>
+<text x="37" y="260" class="small" text-anchor="start">B팀 · Codex</text>
+<path d="M190 242H230" class="wire"/>
+<path d="M386 242H412" class="wire"/>
+<path d="M568 242H594" class="wire"/>
+<path d="M750 242H786" class="wire"/>
+<circle r="3.5" fill="#79c0ff" class="dot" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" keyTimes="0;0.325;0.495;1" keyPoints="0;0;1;1" calcMode="linear" path="M190 242H787"/><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.325;0.335;0.485;0.495;1"/></circle>
+<rect x="234" y="223" width="152" height="38" rx="7" fill="#191e2a" stroke="#455063" stroke-width="1.25"/>
+<text x="310" y="247.4" class="step" text-anchor="middle">같은 의미인지 확인</text>
+<rect x="416" y="223" width="152" height="38" rx="7" fill="#191e2a" stroke="#455063" stroke-width="1.25"/>
+<text x="492" y="247.4" class="step" text-anchor="middle">기존 구현 재사용</text>
+<rect x="598" y="223" width="152" height="38" rx="7" fill="#191e2a" stroke="#455063" stroke-width="1.25"/>
+<text x="674" y="247.4" class="step" text-anchor="middle">두 기능 검증</text>
+<circle cx="797" cy="242" r="7" fill="#0d1117" stroke="#3fb950" stroke-width="2.4"/>
+<text x="814" y="240" class="name green" text-anchor="start">함께 쓰는 기준</text>
+<text x="814" y="261" class="small" text-anchor="start">두 기능에 공통 적용</text>
+<path d="M797 250V286q0 10-10 10H321q-10 0-10 10V391" class="return"/>
+<circle r="3.5" fill="#56d364" class="dot" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" keyTimes="0;0.495;0.64;1" keyPoints="0;0;1;1" calcMode="linear" path="M797 250V286q0 10-10 10H321q-10 0-10 10V391"/><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.495;0.505;0.63;0.64;1"/></circle>
+<rect x="428" y="284" width="252" height="24" fill="#131620"/>
+<text x="554" y="301" class="carry" text-anchor="middle">다른 팀에서 같은 기준을 찾음</text>
 
-  <!-- The same requirement becomes tested product behavior. -->
-  <g transform="translate(405 72)">
-    <use xlink:href="#sheet" transform="matrix(1 .25 -.55 .68 0 0)"/>
-    <use xlink:href="#sheet" transform="matrix(1 .25 -.55 .68 0 -20)"/>
-    <g transform="matrix(1 .25 -.55 .68 0 -40)">
-      <rect width="143" height="92" y="5" rx="11" fill="#6c49d5"/>
-      <rect width="143" height="92" rx="11" fill="#fff" stroke="#7e62ce" stroke-width="2"/>
-      <use xlink:href="#rule" transform="translate(37 34) scale(1.15)"/>
-      <path d="M72 22H123 M72 37H103 M72 52H119" stroke="#b3a5e1" stroke-width="6" stroke-linecap="round"/>
-      <g fill="none" stroke="#078578" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M19 72 24 77 33 66 M57 72 62 77 71 66 M95 72 100 77 109 66"/>
-      </g>
-    </g>
-    <use xlink:href="#check" transform="translate(108 52) scale(1.28)"/>
-  </g>
-
-  <!-- Another teammate starts from the verified behavior. -->
-  <g transform="translate(646 29)">
-    <rect x="25" width="146" height="103" rx="12" fill="#d3ccff" stroke="#9484cb" stroke-width="1.6" transform="rotate(6 100 52)"/>
-    <use xlink:href="#window" x="6" y="14"/>
-    <use xlink:href="#check" x="64" y="94"/>
-    <path d="M157 78V93L148 98 161 114 183 95 175 88V73Z" fill="#a95f44"/>
-    <path d="M149 50Q163 41 180 56L178 74Q165 92 151 85 146 82 146 74L141 70 145 66Z" fill="#cc835e"/>
-    <path d="M145 56Q134 43 148 41 155 32 164 39 177 33 183 46 196 49 189 63 189 74 176 82L172 69Q166 67 165 55 154 59 145 56Z" fill="#2c274c"/>
-    <circle cx="171" cy="69" r="4.6" fill="#cc835e"/>
-    <circle cx="151" cy="65" r="1.7" fill="#292448"/>
-    <path d="M147 77q3 2 6 0" fill="none" stroke="#742f2b" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M128 128Q128 99 154 90L163 99 177 88Q201 94 204 128Z" fill="url(#mint)"/>
-    <path d="M142 107 127 119 110 109" fill="none" stroke="#1cae9f" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M107 108 99 105 94 98 M101 106 93 106" stroke="#cc835e" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <path d="M183 126 182 112" stroke="#057c74" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  </g>
-
-  <g class="ink">
-    <text x="150" y="201">팀원의 판단</text>
-    <text x="450" y="201">제품에 반영</text>
-    <text x="750" y="201">동료의 다음 작업</text>
-  </g>
-  <g class="detail">
-    <text x="150" y="230">원하는 결과와 예외를 짚습니다</text>
-    <text x="450" y="230">AI가 구현하고 테스트합니다</text>
-    <text x="750" y="230">같은 기준이 필요할 때 다시 씁니다</text>
-  </g>
+<!-- Apply only within the verified scope. -->
+<rect x="24" y="384" width="166" height="60" rx="9" fill="#161b22" stroke="#39424e"/>
+<circle cx="41" cy="406" r="4.2" fill="#79c0ff"/>
+<text x="53" y="411" class="name" text-anchor="start">다른 팀의 요청</text>
+<text x="37" y="432" class="small" text-anchor="start">C팀 · Claude Code</text>
+<path d="M190 414H230" class="wire"/>
+<rect x="234" y="395" width="152" height="38" rx="7" fill="#191e2a" stroke="#455063" stroke-width="1.25"/>
+<text x="310" y="419.4" class="step" text-anchor="middle">적용 범위 확인</text>
+<path d="M386 414H410" fill="none" stroke="#697583" stroke-width="1.7"/>
+<path d="M410 414V366Q410 356 420 356H424" class="wire"/>
+<circle r="3.5" fill="#79c0ff" class="dot" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" keyTimes="0;0.65;0.820;1" keyPoints="0;0;1;1" calcMode="linear" path="M386 414H410V366Q410 356 420 356H786"/><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.65;0.66;0.81;0.820;1"/></circle>
+<rect x="427" y="342" width="132" height="28" fill="#131620"/>
+<text x="493" y="361" class="route" text-anchor="middle">같은 기준</text>
+<path d="M562 356H590" class="wire"/>
+<rect x="594" y="337" width="152" height="38" rx="7" fill="#191e2a" stroke="#455063" stroke-width="1.25"/>
+<text x="670" y="361.4" class="step" text-anchor="middle">검증된 동작 적용</text>
+<path d="M750 356H786" class="wire"/>
+<circle cx="797" cy="356" r="7" fill="#0d1117" stroke="#3fb950" stroke-width="2.4"/>
+<text x="814" y="354" class="name green" text-anchor="start">기존 기준 유지</text>
+<text x="814" y="375" class="small" text-anchor="start">추가 업무 질문 없음</text>
+<path d="M410 414H424" class="wire"/>
+<circle r="3.5" fill="#79c0ff" class="dot" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" keyTimes="0;0.729;0.899;1" keyPoints="0;0;1;1" calcMode="linear" path="M386 414H410H786"/><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.729;0.739;0.889;0.899;1"/></circle>
+<rect x="427" y="400" width="132" height="28" fill="#131620"/>
+<text x="493" y="419" class="route" text-anchor="middle">다른 기준</text>
+<path d="M562 414H590" class="wire"/>
+<rect x="594" y="395" width="152" height="38" rx="7" fill="#191e2a" stroke="#455063" stroke-width="1.25"/>
+<text x="670" y="419.4" class="step" text-anchor="middle">별도로 구현</text>
+<path d="M750 414H786" class="wire"/>
+<circle cx="797" cy="414" r="7" fill="#0d1117" stroke="#3fb950" stroke-width="2.4"/>
+<text x="814" y="412" class="name green" text-anchor="start">적용 범위 분리</text>
+<text x="814" y="433" class="small" text-anchor="start">기존 기능은 그대로</text>
+<path d="M410 414V462Q410 472 420 472H424" class="wire"/>
+<circle r="3.5" fill="#f0b072" class="dot" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" keyTimes="0;0.808;0.978;1" keyPoints="0;0;1;1" calcMode="linear" path="M386 414H410V462Q410 472 420 472H786"/><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.808;0.818;0.968;0.978;1"/></circle>
+<rect x="427" y="458" width="132" height="28" fill="#131620"/>
+<text x="493" y="477" class="route" text-anchor="middle">근거 부족</text>
+<path d="M562 472H590" class="wire"/>
+<rect x="594" y="453" width="152" height="38" rx="7" fill="#191e2a" stroke="#455063" stroke-width="1.25"/>
+<text x="670" y="477.4" class="step" text-anchor="middle">결과 차이 제시</text>
+<path d="M750 472H786" class="wire"/>
+<circle cx="797" cy="472" r="7" fill="#0d1117" stroke="#f0883e" stroke-width="2.4"/>
+<text x="814" y="470" class="name orange" text-anchor="start">업무 판단 요청</text>
+<text x="814" y="491" class="small" text-anchor="start">결과가 달라질 때만</text>
+<circle cx="410" cy="414" r="4.5" fill="#a78bfa"/>
 </svg>
