@@ -2,62 +2,33 @@
 
 <div align="center">
 
-<img src="docs/readme/banner.svg" width="860" alt="Akasha · Team harness for Claude Code and Codex">
+<img src="docs/readme/banner.svg" width="860" alt="Akasha · Claude Code and Codex">
 
-[Join a team](#join-a-team) · [Set up a repository](#set-up-a-repository) · [Documentation](docs/README.md) · [v2.5.0 release](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.5.0)
+### Build features alongside your developers, even if you don’t write code
 
 </div>
 
-**Akasha is an open-source tool that applies your team’s approval and testing rules across Claude Code and Codex.**
+**Akasha is an open-source collaboration tool for teams using Claude Code and Codex in the same GitHub repository.**
 
-Describe the feature you want, check the proposed design in your browser and approve it in chat. The agent writes and tests the code. Your team can follow each task and see the review results on GitHub.
+Describe a feature in either tool and review the design in your browser. Once you approve it, the AI writes the code and tests. Developers can keep working in the same project and decide which changes need their review.
 
-## From request to merge
+[Get started](#get-started) · [Join a team](#join-a-team) · [Documentation](docs/README.md) · [v2.5.0 release](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.5.0)
 
-| Stage | What happens for a new feature |
-|---|---|
-| Start | Akasha creates a branch, a Git worktree and a draft pull request for each task. It flags any overlap with files listed in other open tasks. |
-| Approve | Check the interface, behavior, data sources and calculations in the preview. If you request changes, the agent revises the preview and asks for approval again. |
-| Build and review | A second agent reviews the plan before coding begins. Once the tests pass, it compares the implementation with the approved preview. |
-| Merge | Akasha merges pull requests one at a time after required checks and reviews pass. If the default branch has changed, Akasha updates the task branch and reruns the checks. |
+<img src="docs/readme/how-it-works.svg" width="1120" alt="Teams work in parallel in Claude Code and Codex. Akasha merges changes one at a time and checks each against the latest code. The next task can reuse earlier work and tests.">
 
-For small changes, you can approve a before-and-after comparison. Teams can also [preapprove specific routine edits](docs/team-config.md#quick).
+## Why use Akasha with your team?
 
-<details>
-<summary>See how parallel tasks reach the default branch</summary>
-
-<img src="docs/readme/how-it-works.svg" width="1120" alt="Parallel tasks merge in sequence. The next task starts from the merged code and tests.">
-
-</details>
-
-## How decisions carry over
-
-The approved preview, plan and review results [stay with the code in Git](docs/how-it-works.md#where-akasha-keeps-its-data). When a teammate starts a new conversation about a related feature, the agent checks the existing implementation, its callers and its tests to see which decisions still apply.
-
-Teams can also record [shared business rules](docs/team-knowledge.md) with their scope, exceptions and links to code and tests. When a rule or its linked code changes, Akasha checks that each referenced test ran and passed.
+- **Work on different features at the same time.** Akasha gives each task [its own workspace](docs/how-it-works.md#many-people-at-the-same-time), flags overlapping edits and reruns checks when a teammate’s changes land first.
+- **Reuse team decisions across tools.** Codex can find the code and tests for a rule your team implemented with Claude Code. You can also record its scope and exceptions as [team knowledge](docs/team-knowledge.md).
+- **Protect shared code.** Developers can [require approval](docs/admin.md#approve-a-core-change) for changes that affect multiple features. The same required tests apply to both tools.
 
 ## Get started
 
 Install Git, the GitHub CLI (`gh`), Python 3.11 or later and either Claude Code or Codex. Run `gh auth login` with an account that has write access to **your project repository**. On Windows, use `py -3` in place of `python3` below.
 
-### Join a team
-
-Update your local copy of the team’s default branch. In the repository root, follow the instructions for your tool.
-
-For **Claude Code**, install the plugin version your team selected. Run these commands in your terminal.
-
-```sh
-claude plugin marketplace add ./.github/akasha
-claude plugin install akasha@akasha
-```
-
-For **Codex**, run the install command in your team’s `AGENTS.md` to get the correct version. Run `python3 -m akasha doctor` to check the installation and your permissions.
-
-Open a new session in the project repository and describe the change you want.
-
 ### Set up a repository
 
-An administrator sets up Akasha once per repository using either tool.
+An administrator can preview what Akasha would change in your repository before applying any settings. Choose either tool.
 
 In **Claude Code**, run the following commands, then ask the agent to preview the Akasha setup in your project repository.
 
@@ -73,7 +44,22 @@ python3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.5.0"
 python3 -m akasha setup --dry-run
 ```
 
-The preview leaves files and GitHub settings untouched. Review the proposed files and detected CI commands, choose the required checks and branch protection rules, then follow the [administrator guide](docs/admin.md#the-steps) to apply the settings and merge the setup pull request.
+The preview leaves project files and GitHub settings untouched. Review the proposed changes, then follow the [administrator guide](docs/admin.md#the-steps) to choose required checks, apply settings and merge the setup pull request.
+
+### Join a team
+
+Update your local copy of the team’s default branch. In the repository root, follow the instructions for your tool.
+
+For **Claude Code**, install the plugin version your team selected. Run these commands in your terminal.
+
+```sh
+claude plugin marketplace add ./.github/akasha
+claude plugin install akasha@akasha
+```
+
+For **Codex**, run the install command in your team’s `AGENTS.md` to get the correct version. Run `python3 -m akasha doctor` to check the installation and your permissions.
+
+Open a new session in the project repository and describe the change you want.
 
 ## Operating Akasha
 
