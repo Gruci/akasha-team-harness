@@ -18,7 +18,7 @@ In a direct session, you approve the **preview before implementation**. With a s
 
 ## Get started
 
-Install Git, the GitHub CLI, Python 3.11 or later and either Claude Code or Codex. Run `gh auth login` with an account that has write access to your repository. On Windows, use `py -3` instead of `python3`.
+Install Git, the GitHub CLI, Python 3.11 or later and either Claude Code or Codex. Sign in with an account that has write access to your repository using the [Windows helper](docs/join-windows.md#english) or `gh auth login`. For manual installation on Windows, use `py -3` in place of `python3`.
 
 ### Set up a repository
 
@@ -42,7 +42,9 @@ The preview leaves the repository untouched. Choose the required checks and appr
 
 ### Join a team
 
-Update your local copy of the default branch, then install from the repository root.
+On Windows, use the [Akasha Join helper](docs/join-windows.md#english) from your administrator to sign in, choose the repository and agent, review the team version and open the project after the readiness checks.
+
+For manual installation, update your local copy of the default branch, then install from the repository root.
 
 For **Claude Code**, run these commands in your terminal.
 

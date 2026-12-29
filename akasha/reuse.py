@@ -68,6 +68,10 @@ def definition_matches(found: codemap.Map, scope: list[str], title: str, search:
     """Keep direct matches separate so a shared noun never sets the scope or takes a code suggestion at start."""
     items = _definitions(found, working=working)
     selected = definitions.touching(items, scope, title, matches)
+    # Normalize only the search view. The recorded spelling and the checks' scope stay intact.
+    from akasha.knowledge_search import Query
+    query = Query(title)
+    selected += [item for item in items if item not in selected and any(query.contains(w) for w in item.words)]
     if search:
         words = title.casefold().split()
         for item in items:
@@ -279,7 +283,10 @@ def search(found: codemap.Map, words: list[str]) -> list[str]:
     items = related(found, [], title, search=True)
     result = definition_lines(items)
     from akasha import knowledge
-    result += knowledge.lookup(found, title, [])
+    test_hits = _test_hits(found, title)
+    if any(knowledge.is_path(p) for p in found.listed):
+        hints = [p for p, _ in found.find(words)[:3]] + [hit[1] for hit in test_hits[:3]]
+        result += knowledge.lookup(found, title, [], hints=hints)
     # Explicit find also inspects local work. Keep unmerged definitions out of the shared result.
     drafts = []
     if found.team.definitions_on and not found.commit:
@@ -289,6 +296,6 @@ def search(found: codemap.Map, words: list[str]) -> list[str]:
     result += suggestions(found, title, [], items, codemap.FOUND)
     if drafts:
         result += ["working copy · " + hint for hint in suggestions(found, "", [], drafts, codemap.FOUND)]
-    for _, path, line, case, imports in _test_hits(found, title)[:5]:
+    for _, path, line, case, imports in test_hits[:5]:
         result.append(f"test wording · {path}:{line} {case}" + (" · imports " + ", ".join(imports[:3]) if imports else ""))
     return result or [f"no public name fits {title}"]

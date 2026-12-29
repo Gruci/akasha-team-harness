@@ -381,8 +381,9 @@ def context(root: Path, task: Task, scope: list[str] | None = None, *, review: b
             pending_step = next((step for step, done in steps.progress(plan, tree, changed) if not done), None)
             if pending_step:
                 scope = pending_step.files + pending_step.tests
-                title = pending_step.title or title
-                notes.append(f"Build {pending_step.id} · {title} · see plan.md for the approved scope and tests")
+                step_title = pending_step.title or title
+                title = " ".join(dict.fromkeys([title, step_title]))
+                notes.append(f"Build {pending_step.id} · {step_title} · see plan.md for the approved scope and tests")
         scope = scope or list(dict.fromkeys(changed + task.scope))
         handoff = {} if review else task.stats.get("handoff") or {}
         if handoff.get("commit"):
@@ -391,7 +392,7 @@ def context(root: Path, task: Task, scope: list[str] | None = None, *, review: b
         if review:
             source = PREVIEW if task.approval.get("preview_sha") else PLAN
             facts.insert(0, output.ContextItem("review", f"Review · {records(task)}/{source} · "
-                                               f"compare {PLAN} with {len(changed)} changed files", 1))
+                                               f"compare {PLAN} with {len(changed)} changed files", 0))
         return output.render([*output.handoff(notes), *facts])
     except (RuntimeError, OSError) as error:
         return output.render([*output.handoff(notes), f"Could not read the code map ({error}). Try akasha find."])
@@ -1024,7 +1025,8 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     started, checked = ("", "") if only else (work.head(tree), work.tree_id(tree))
     before = set(work.untracked(tree))
     changed = checks.changed_files(tree, base)
-    result = checks.run(checks.ruled_anew(team, task.checks), tree, changed, only, brought=_brought(task, tree))
+    result = checks.run(checks.ruled_anew(team, task.checks), tree, changed, only, brought=_brought(task, tree),
+                        base=base)
     advice: list[str] = []
     maps = codemap.Pair(tree, team, root, base)       # the code now and before: each check of the product reads them
     author = repo.me(root, kept=True)

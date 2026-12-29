@@ -267,7 +267,7 @@ def _computer_checks(root: Path, task: Task, tree: Path, checked: str) -> tuple[
     base = repo.git(tree, "merge-base", "HEAD", f"origin/{repo.default_branch(root)}").stdout.strip() or task.base
     before = set(work.untracked(tree))
     result = checks.run(anew, tree, checks.changed_files(tree, base), team.computer_checks,
-                        brought=repo.names(tree, "diff", "--name-only", "--no-renames", checked, "HEAD"))
+                        brought=repo.names(tree, "diff", "--name-only", "--no-renames", checked, "HEAD"), base=base)
     made = sorted(path for path in set(work.untracked(tree)) - before if outside(path, own_records(task)))
     if made:                                          # for example __pycache__ of the tests: never into a commit
         work.exclude_files(root, made)

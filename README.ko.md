@@ -18,7 +18,7 @@
 
 ## 시작하기
 
-Git, GitHub CLI, Python 3.11 이상과 Claude Code 또는 Codex를 준비하세요. 팀 저장소에 쓰기 권한이 있는 계정으로 `gh auth login`을 실행합니다. Windows에서는 `python3` 대신 `py -3`을 쓰세요.
+Git, GitHub CLI, Python 3.11 이상과 Claude Code 또는 Codex를 준비하세요. 팀 저장소에 쓰기 권한이 있는 계정으로 로그인합니다. Windows 팀원은 [설치 도우미](docs/join-windows.md)에서 로그인할 수 있습니다. 직접 설치할 때는 `gh auth login`을 실행하고 Windows에서는 `python3` 대신 `py -3`을 쓰세요.
 
 ### 관리자 설정
 
@@ -42,7 +42,9 @@ python3 -m akasha setup --dry-run
 
 ### 팀원 설치
 
-기본 브랜치를 최신 상태로 받은 뒤 팀 저장소의 최상위 폴더에서 설치하세요.
+**Windows**에서는 관리자가 제공한 [Akasha-Join.exe 사용 안내](docs/join-windows.md)를 따라 GitHub에 로그인하고 팀 저장소와 사용할 도구를 선택하세요. 설치 도우미에서 팀 버전을 확인하고 환경 점검을 마친 뒤 프로젝트를 열 수 있습니다.
+
+직접 설치하려면 기본 브랜치를 최신 상태로 받은 뒤 팀 저장소의 최상위 폴더에서 진행하세요.
 
 **Claude Code** 사용자는 터미널에서 다음 두 명령을 실행합니다.
 

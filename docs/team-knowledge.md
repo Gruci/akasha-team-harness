@@ -120,10 +120,21 @@ def test_csv():
     assert legacy_report(done=2, total=3) == 67
 ```
 
-For every affected record, the required checks configured to run on the server must report a passing execution
-of each referenced test. The local check and CI collect their own results. A skipped check, an `only_when`
-filter that excludes the change, a local-only command, a missing report or a different passing test leaves the
-case unverified. Include the knowledge paths and all linked files in the relevant check's scope.
+The local check and CI each compare the previous and current evidence. An affected path can satisfy an existing
+`only_when` pattern. Only real changes trigger `run_all_when`, permissions, secret checks and plan scope.
+Keep your usual test patterns. There is no need to add `team-knowledge/**` to every check.
+
+| Change | How Akasha selects checks and cases |
+|---|---|
+| Alias or formatting only | Use test paths for the whole record. |
+| Condition, outcome, example, use or evidence | Use the changed rule's earlier and current implementations, consumers and tests. Adding a use also checks existing uses of that rule. |
+| Shared source or test file | Include each rule directly linked to the changed file. Derived paths do not trigger an expanding chain of other records. |
+| Meaning, scope, unit or official definition | Include every rule of the affected concept. Administrator and review requirements still apply. |
+| Removed rule, record or link | Include earlier consumers and test paths. A surviving test must still pass. If a test is removed in the same change, the reviewer checks the removal and remaining coverage. |
+
+Akasha runs the team's configured commands unchanged. A selected command can still run its full suite.
+Each affected case needs a fresh passing execution in a required server-backed check. An unmatched filter,
+a skip, a local-only command, a missing report or a different passing case leaves that case unverified.
 
 | Runner | Reference and report |
 |---|---|
@@ -136,6 +147,18 @@ The check trusts the configured runner and its output. It does not authenticate 
 meaning. Protect the CI configuration, review changes to test infrastructure and keep required server checks enabled.
 
 ## Find and export
+
+Search ranks eligible rules using condition values, linked files, definitions, aliases and example inputs.
+The same spelling with different spacing or case is searchable. The 2,000-character context keeps the
+checked worker handoff, a compact candidate, a contrasting case when available and source locations for
+other conditions. A reviewer never receives the handoff. A rule's position in the file confers no priority.
+Explicit exclusions and superseded rules are omitted. Verify the event date and time zone for a dated rule.
+
+If the person's words miss, try a screen label or a test name with `akasha find`, then follow
+the actual file with `akasha context "<request>" --scope <path>`. Inspect the original data,
+callers and assertions before choosing. Ask only when a difference in the outcome remains unresolved.
+Use guessed synonyms only for this search. Include a verified alias within its own scope in the normal
+preview and review. A separate alias approval is unnecessary. Search itself never writes a record.
 
 Search uses the locally available default branch of `origin`. Fetch updates before relying on it.
 A changed draft or changed source is flagged for review. A match by name or import does not establish that

@@ -155,12 +155,14 @@ def protected(old: dict, new: dict) -> bool:
     """An appended rule is additive only if its exact selectors prove disjointness."""
     if any(old.get(k) != new.get(k) for k in ("id", "label", "scope", "meaning", "definition_ref", "unit")):
         return True
-    if any(not any(same(v, item) for item in new[k]) for k in ("aliases", "uses", "rules", "evidence")
-           for v in old[k]):
-        return True
+    for key in ("aliases", "uses", "rules", "evidence"):
+        available = {json.dumps(item, sort_keys=True) for item in new[key]}
+        if any(json.dumps(v, sort_keys=True) not in available for v in old[key]):
+            return True
     compared = list(old["rules"])
+    existing = {rule["id"] for rule in compared}
     for extra in new["rules"]:
-        if any(same(extra, rule) for rule in old["rules"]):
+        if extra["id"] in existing:
             continue
         if {"replaces", "valid_from", "valid_to", "basis", "timezone"} & extra.keys():
             return True

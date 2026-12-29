@@ -41,7 +41,7 @@ or `akasha <command>`.
 | `map --definitions` | The definitions of the team with their code, their entries, and their tests |
 | `map --parts` | The component files that more than one area imports, with the count of the files and of the areas. The count is how far a change reaches, not a model to follow |
 | `map --addresses [<start>]` | Each address of the server (the decorators of Python such as `@router.get`), its handler, and the screen files that hold the address as text |
-| `find <words>` | Search identifiers, file paths, documentation, definition keys, labels and aliases, including Korean. Follow registered entries and tests first. Importers are file-level observations. Potential calls and filename matches need verification |
+| `find <words>` | Search names, documentation, definitions, aliases and individual conditions. Try a rule ID, screen label or test name. Follow matches with `context "<request>" --scope <file>` and check the actual call and test. |
 | `names [<language>]` | The rules for names: the whole card, or the entries of one language. `akasha start` and `status --review` give the lines that fit the task |
 | `board [--scope <patterns>]` | The open tasks of the team, each with how far it is and the time left. With `--scope`, only the open tasks that plan or already change files of these patterns, before a start: the AI reads what they change before it plans |
 | `resume <task or #number> [--force]` | Continue a task of the board on this computer. It runs `[checks] setup` in the new work copy |

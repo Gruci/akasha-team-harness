@@ -82,6 +82,9 @@ change against those decisions in V1 and V2. If the task requires whole-plan app
 R3 and V4 require evidence and PASS whenever the task writes team-knowledge, including a JSON-only change.
 Compare IDs, synonyms, scope, unit, date, replacements and exclusions with the default branch and official
 definitions. Reject an exception or a new ID that silently changes a prior outcome. For a teammate’s new condition,
+check the actual inputs against competing rules, independently of search rank. For an alias, verify the
+same meaning and scope against the implementation, tests and approved clarification. For removed links,
+inspect the earlier consumers and surviving tests. When the task adds a condition,
 verify that the examples fall outside every existing condition. Compare the approved examples with the actual independent assertions and named test run.
 Check that the test would fail for the competing implementation. A file, marker or suite exit code alone
 cannot demonstrate that. Reject personal data, direct quotes, instructions, unsupported generalizations and

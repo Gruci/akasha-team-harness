@@ -670,11 +670,15 @@ def start_lines(team: Team, tree: Path, keep: Path | None, scope: list[str], tit
     output = [ContextItem("policy", line, 0, "akasha.toml", required=True) for line in policy]
     areas = _areas_of(found, targets)
     compact = sum(len(held.symbols) for area in areas for held in found.under(area).values()) > 10
-    if title or compact:
-        output += reuse.collect_evidence(found, title, targets, items)
+    evidence = reuse.collect_evidence(found, title, targets, items) if title or compact else []
+    hints = [*targets, *(v.source_ref for v in evidence if v.kind == "test" and not v.group)]
+    linked = knowledge.lookup(found, title, scope, task=collect, hints=hints)
+    output += [ContextItem("knowledge", line, 0 if i < 2 else 1, knowledge.ROOT)
+               for i, line in enumerate(linked)]
+    # A verified implementation and test already provide the entry point the fallback looks for.
+    has_source = any(line.startswith("knowledge candidate —") for line in linked)
+    output += [item for item in evidence if item.kind != "fallback" or not has_source]
     output += [ContextItem("definition", line, 1, definitions.FILE) for line in reuse.definition_lines(items)]
-    output += [ContextItem("knowledge", line, 1, knowledge.ROOT)
-               for line in knowledge.lookup(found, title, scope, task=collect)]
     if candidates:
         output += [ContextItem("tentative", line, 3) for line in reuse.definition_lines(candidates, tentative=True)]
     lines = _sheet_lines(team, tree, found, targets, title)

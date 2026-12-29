@@ -150,9 +150,10 @@ def secrets_status(tree: Path, changed: list[str], index: bool = False) -> tuple
     return ("FAIL", "\n".join(hits)) if hits else ("PASS", "")
 
 
-def needed(check: Check, changed: list[str], run_all_when: tuple[str, ...]) -> bool:
+def needed(check: Check, changed: list[str], run_all_when: tuple[str, ...], *, linked=()) -> bool:
     patterns = check.only_when + run_all_when
-    return not check.only_when or any(matches(path, item) for path in changed for item in patterns)
+    return (not check.only_when or any(matches(path, item) for path in changed for item in patterns)
+            or any(matches(path, item) for path in linked for item in check.only_when))
 
 
 def command(check: Check) -> str:
@@ -160,7 +161,7 @@ def command(check: Check) -> str:
 
 
 def run(team: Team, tree: Path, changed: list[str], only: tuple[str, ...] = (), server: bool = False,
-        brought: list[str] = ()) -> Result:
+        brought: list[str] = (), *, base: str = "HEAD") -> Result:
     """Run each required check, or only the checks `only`. A required check without a command is SKIP, and SKIP is
     not a pass. `server`: the check of Akasha on the server leaves out the checks that only the computers run
     (server = false). `brought`: files that are no change of the task and came into the work copy since the checks
@@ -168,6 +169,17 @@ def run(team: Team, tree: Path, changed: list[str], only: tuple[str, ...] = (), 
     computers run: it never ran on them, and nothing else runs it for Akasha. The server runs the other checks on
     the changes of the task alone, so the computer does the same."""
     result = Result()
+    # Evidence can select an existing command. It is never a diff, a run-all trigger or a command.
+    from akasha import knowledge
+    linked = set()
+    has_records = (tree / knowledge.ROOT).is_dir() or any(map(knowledge.is_path, changed))
+    if has_records and any(c.only_when for name, c in team.checks.items()
+                           if name in team.required_checks and (not only or name in only) and (not server or c.server)):
+        try:
+            linked = knowledge.affected(tree, base, team, changed).paths
+        except (ValueError, OSError, RuntimeError, RecursionError) as error:
+            result.status[knowledge.CHECK] = "FAIL"
+            result.details[knowledge.CHECK] = f"Cannot determine affected team knowledge: {error}"
     for name in team.required_checks:
         if only and name not in only:
             continue
@@ -178,11 +190,11 @@ def run(team: Team, tree: Path, changed: list[str], only: tuple[str, ...] = (), 
         elif name not in team.checks:
             status, detail = "SKIP", f"{CONFIG_FILE} has no command for the check {name}"
         elif not needed(team.checks[name], [*changed, *brought] if name in team.computer_checks else changed,
-                        team.run_all_when):
-            status, detail = "NOT_NEEDED", "no changed file matches only_when"
+                        team.run_all_when, linked=linked):
+            status, detail = "NOT_NEEDED", "no changed file or linked evidence matches only_when"
         elif not (tree / team.checks[name].cwd).is_dir():
             status, detail = "FAIL", f"the folder {team.checks[name].cwd} of the check {name} does not exist"
-        elif team.checks[name].server and (tree / "team-knowledge").is_dir():
+        elif team.checks[name].server and has_records:
             from akasha import test_runs
             check = team.checks[name]
             status, detail, passed_cases = test_runs.run(command(check), tree / check.cwd, tree, shell)
@@ -260,7 +272,8 @@ def ci(team: Team, root: Path, base: str, author: str = "", head: str = "") -> R
         status, detail = shell(team.setup, root)
         if status != "PASS":
             return Result({"setup": status}, {"setup": detail})
-    result = run(team, root, changed, server=True)
+    start = git(root, "merge-base", base, "HEAD").stdout.strip()
+    result = run(team, root, changed, server=True, base=start or base)
     from akasha import quick, screen              # they use this module
     found = quick.server(team, root, base, changed)
     if found:
@@ -271,7 +284,6 @@ def ci(team: Team, root: Path, base: str, author: str = "", head: str = "") -> R
     from akasha import consistency, evidence      # they use this module
     result.status[evidence.CHECK], result.details[evidence.CHECK] = evidence.server(team, root, base, changed,
                                                                                     author, head)
-    start = git(root, "merge-base", base, "HEAD").stdout.strip()
     if start and config.shown(root, base) is not None:
         # The same function as `akasha check`. The plan comes from the records of the task of the pull request
         plan, is_task = evidence.plan_of(team, root, base, changed, head)

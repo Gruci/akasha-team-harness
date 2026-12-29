@@ -182,7 +182,7 @@ section makes Akasha sure that a change of data shows its values: the AI cannot 
 |:--|:--|
 | `command` | The command. The check passes when it stops with the exit code 0. It writes no file that git tracks: `akasha check` fails (the check `unchanged`) when a file changed while the checks ran, so a formatter or a linter only reports here (`--check`, without `--fix`) |
 | `cwd` | The folder of the command, relative to the top of the repository |
-| `only_when` | File patterns, relative to the top of the repository. The check runs only when a changed file matches; else it is NOT_NEEDED, which is a pass |
+| `only_when` | Repository-relative patterns. An actual change or an [affected evidence path](team-knowledge.md#verify-an-actual-test-run) can select a check. Without a match or a run-all trigger, the status is NOT_NEEDED. A skipped command supplies no test evidence. |
 | `command_windows` | The command on Windows, for `cmd.exe` |
 | `ready` | A quick command that passes when this computer can run the check, for example `python -c "import pytest"`. `akasha doctor` runs it; without it, doctor looks for the program of the command |
 | `kind` | `"integration"` for a check that runs against a real store, for example a database with the tables of the product. A change of a file of `[preview] data` then fails (the check `integration`) when no such check ran: a query that never ran is not proven. The check runs on the computer of the person, and on the server only where the team names it in `required` |

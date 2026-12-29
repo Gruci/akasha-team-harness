@@ -149,6 +149,8 @@ default branch moved. The command is written in two places, here and in the work
 
 ## Teammates
 
+For Windows, you can distribute the [Akasha Join helper](join-windows.md#administrator-notes) with the GitHub URL of the team repository. The following steps cover manual installation.
+
 Each teammate installs the plugin once, logs in with `gh auth login`, and opens the repository. In the top folder
 of the repository:
 

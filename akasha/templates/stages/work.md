@@ -34,8 +34,11 @@ the preview that the person approved (a task without a screen and an agent task 
 When the original result, the public entry or a test is missing, or several meanings match, expand with
 `<Akasha command> find <words>` or `<Akasha command> map <folder>`. Check the actual calls. Skip redundant queries.
 
-For a follow-up, trace the original screen's actual calculation and tests. Retry the business noun
-or label if the full request misses. Check purpose, date, units and exceptions before sharing.
+Trace the screen's actual calculation and tests. Try alternate business terms and screen or test names
+when evidence is weak. Follow a hit with `<Akasha command> context "<request>" --scope <file>`.
+Use inferred synonyms for this search only. Verify actual inputs, event date, units, exceptions and
+a counterexample before choosing among candidates. Report only unresolved differences in outcomes.
+Include a verified same-scope alias in the usual preview and review. Keep other scopes separate.
 Count the requested output alongside existing tested outputs. When two uses establish the same
 business value, cite them in Approach and reuse the common calculation. If the form supports proposals,
 propose a missing definition at this second use and register it with both tests in the approved build.

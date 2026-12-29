@@ -33,10 +33,16 @@ with that output. A feature rule stays in that feature. Share a rule only where 
 Check how long it applies, who uses it, what changes if missed, whether it fits established policy
 and which example can prove it. Frequency sets no policy. Never widen an uncertain scope.
 
-Find the source screen and its callers. Retry the business noun or screen label if the full request misses.
-Compare purpose, period, units and exceptions. Check existing tests and an example where applying the
-wrong rule changes the outcome. Reuse the implementation and tests where the meanings match. Otherwise
-keep the change local and explain the difference.
+Start with the person's words. If evidence is weak, try alternate business terms, screen labels and
+test names with `akasha find <words>`. Follow a matching file with `akasha context "<request>" --scope <file>`.
+Treat inferred synonyms as search clues for this task. Never pick a rule by rank. Check actual inputs,
+the screen, callers, event date, time zone, units, exclusions and a case where the results differ.
+When the sources still permit different outcomes, ask only about that difference in the person's terms.
+
+Use an alias only for the same meaning in the same scope. Verify it in the implementation and tests,
+or through the person's explicit clarification, then include it in the existing preview and review.
+Never ask for a separate alias decision or save guesses, case variants or spacing variants.
+Keep distinct departmental meanings separate. Reuse matching code and tests within the proven scope.
 
 Count distinct outputs, including the requested one. One confirmed output keeps its value local.
 When a new output explicitly carries the same business value as an existing tested output, the two

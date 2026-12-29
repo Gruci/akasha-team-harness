@@ -5,6 +5,7 @@ Start with [How Akasha works](how-it-works.md) · [한국어 사용법](how-it-w
 ## Getting started
 
 - [Set up a repository](../README.md#set-up-a-repository) or [join a team](../README.md#join-a-team)
+- [Windows onboarding](join-windows.md#english) · [Windows 팀원 설치](join-windows.md)
 - [Connect business rules to code and tests](team-knowledge.md)
 - [Manage team settings and upgrades](admin.md) · [Configuration](team-config.md) · [Commands](commands.md)
 

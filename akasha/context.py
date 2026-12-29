@@ -47,4 +47,6 @@ def render(items: Iterable[ContextItem | str], *, limit: int = LIMIT) -> list[st
 
 
 def handoff(notes: list[str]) -> list[ContextItem]:
-    return [ContextItem("handoff", note, 3) for note in notes]
+    # notes.handoff already bounds the checked fields to 600 characters. Reserve them
+    # after mandatory policy and before optional matches, even in a large catalog.
+    return [ContextItem("handoff", note, 0) for note in notes]
