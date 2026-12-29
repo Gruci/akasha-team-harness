@@ -102,7 +102,7 @@ def first_config(root: Path, choice: Choice = Choice()) -> str:
         lines += ['# plan = ["docs/architecture.md"]    # ... before the plan, and the AI that checks the plan '
                   "reads them too", ""]
     if not choice.new:
-        lines += ["# The map of the product. Name the folder of one area, then run `akasha map --draft` in this task: "
+        lines += ["# Optional area policy. Only on an administrator's request, set areas and run `akasha map --draft`: "
                   "it writes a", "# sheet (area.toml) for each area, and new code then goes into the area that keeps "
                   "that work.", '# [core]', '# areas = ["domains/*"]', "# [boundaries.areas]",
                   '# private = ["domains/*/**"]', '# public = ["domains/*/api.py"]', ""]
@@ -260,14 +260,18 @@ def _empty_origin(root: Path, branch: str) -> bool:
 def run(root: Path, apply: bool = False, choice: Choice = Choice(), *, dry_run: bool = False) -> list[str]:
     if apply and dry_run:
         raise ValueError("--dry-run and --apply cannot be used together")
+    from akasha import baseline
+    if problem := baseline.conflict(root):
+        raise ValueError(problem)
     files, team, name, text = _prepare(root, choice)
     first, wanted = files.before[name] is None, team.version
     branch = repo.default_branch(root)
     slug = repo.origin(root)
     remote = bool(slug)
     report = []
+    diagnosis = baseline.summary(root, team, first) if dry_run else []
     if remote and dry_run and repo.gh_json(root, "api", f"repos/{slug}/branches?per_page=1") == []:
-        return ["Dry run: no files or GitHub settings changed.", "Local setup:", *files.preview(), NO_BRANCH]
+        return [*diagnosis, "Dry run: no files or GitHub settings changed.", "Local setup:", *files.preview(), NO_BRANCH]
     empty = remote and first and not dry_run and _empty_origin(root, branch)
     if empty and apply:
         raise RuntimeError(NO_BRANCH)
@@ -299,7 +303,7 @@ def run(root: Path, apply: bool = False, choice: Choice = Choice(), *, dry_run: 
         elif guarded is None and files.before.get(github.WATCH_FILE) is not None:
             raise RuntimeError(f"Cannot confirm protection of {branch}. Kept the watch. Retry setup later.")
     if dry_run:
-        return _preview(files, team, name, text, remote)
+        return [*diagnosis, *_preview(files, team, name, text, remote)]
     try:
         changed = files.write(team.archive_dir)
     except (OSError, ValueError) as error:

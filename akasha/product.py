@@ -24,7 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from akasha import code, lines, ops, proof, sheets, size, steps
+from akasha import code, knowledge, lines, ops, proof, sheets, size, steps
 from akasha.config import Team
 from akasha.task import outside
 
@@ -44,6 +44,8 @@ class Change:
     plan: str | None = None            # the text of plan.md, or None for a task without a plan
     preview: str | None = None         # the text of preview.html, or None for a task without a preview
     own: tuple[str, ...] = ()          # the folders of the records of the task
+    runs: frozenset[str] | set[str] = frozenset()
+    knowledge_admin: bool | None = None
 
 
 def checks(change: Change) -> dict[str, Callable[[], Answer]]:
@@ -51,6 +53,7 @@ def checks(change: Change) -> dict[str, Callable[[], Answer]]:
     skip = change.team.record_roots + (change.team.work_dir,)
     rules = proof.keys(change.preview)[0] if change.preview is not None else []
     return {
+        knowledge.CHECK: lambda: knowledge.validate_change(change),
         proof.CHECK: lambda: proof.examine(change.tree, change.preview, skip),
         steps.CHECK: lambda: steps.examine(change.plan, rules, change.tree, change.changed, change.own),
         sheets.CHECK: lambda: sheets.examine(change.team, change.tree, change.base, change.changed, change.maps,

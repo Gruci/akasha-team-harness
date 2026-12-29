@@ -180,6 +180,15 @@ def _hand_over(root: Path, team: Team, task: Task, akasha_merges: bool | None) -
         problem = quick.missing(rules(root), task)
         if problem:
             return BLOCKED, [problem]
+    if work.head(tree) != checked:
+        moved = repo.names(tree, "diff", "--name-only", "--no-renames", checked, "HEAD")
+        from akasha import knowledge
+        try:
+            if any(map(knowledge.is_path, moved)) or ((tree / knowledge.ROOT).is_dir() and
+                                                      knowledge.touches(tree, checked, rules(root), moved)):
+                return BLOCKED, [f"Shared knowledge or its evidence changed. Run akasha check {task.id} again."]
+        except (RuntimeError, ValueError, OSError) as error:
+            return BLOCKED, [f"Cannot verify changed team knowledge: {error}"]
     failed = _computer_checks(root, task, tree, checked)
     if failed:
         return failed

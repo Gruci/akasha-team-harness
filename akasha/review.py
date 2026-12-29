@@ -188,6 +188,22 @@ def problem_of(wanted: Iterable[str], found: dict[str, str]) -> str:
     return "; ".join(reasons)
 
 
+def knowledge_plan(task: Task) -> bool:
+    if quick.is_quick(task) or not task.workcopy:
+        return False
+    from akasha import steps
+    from akasha.knowledge_format import is_path
+    return any(is_path(path) for step in steps.parse(_plan_text(task)) for path in step.files)
+
+
+def task_problem(task: Task, rows: dict[str, dict], *, result: bool = False) -> str:
+    why = answer_problem(ITEMS["result"] if result else items(task), rows)
+    required = "V4" if result else "R3"
+    if not why and rows.get(required, {}).get("verdict") != "PASS" and knowledge_plan(task):
+        return f"{required} must verify the meaning, scope and examples of team knowledge, even for JSON alone"
+    return why
+
+
 def answer_problem(wanted: tuple[str, ...], rows: dict[str, dict]) -> str:
     """Check a new PASS after resolving KEPT rows. The server still reads verdicts from older records as they are."""
     why = problem_of(wanted, {item: row["verdict"] for item, row in rows.items()})
@@ -375,7 +391,7 @@ def take_result(root: Path, task: Task, verdict: str, sha: str, source: str, tex
     answered = answer_rows(text)
     rows = {item: {"verdict": said, "evidence": evidence} for item, (said, evidence) in answered.items()
             if item in ITEMS["result"]}
-    why = answer_problem(ITEMS["result"], rows) if verdict == "PASS" else ""
+    why = task_problem(task, rows, result=True) if verdict == "PASS" else ""
     note_result(root, task, "CHANGES" if why else verdict, sha, source, rows, why)
     keep_result(task, text)
     return (f"the reviewer gave {task.result['verdict']} to the result of {task.id}"
@@ -652,7 +668,7 @@ def on_subagent_stop(root: Path, payload: dict, agent: str = "claude",
             continue
         rows = carry(task, answered)
         found = {item: row["verdict"] for item, row in rows.items()}
-        why = answer_problem(items(task), rows) if verdict == "PASS" else ""
+        why = task_problem(task, rows) if verdict == "PASS" else ""
         note(root, task, "CHANGES" if why else verdict, sha, "reviewer", found, why, rows,
              None if quick.is_quick(task) else _plan_text(task), None if quick.is_quick(task) else inputs(task))
         keep(task, task.review["verdict"], sha, text)

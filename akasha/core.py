@@ -89,11 +89,12 @@ def _texts(tree: Path, paths: list[str], commit: str = "") -> dict[str, str]:
     edited = set()
     if not commit:
         edited = set(names(tree, "diff", "--name-only", "--no-renames", "HEAD"))
+        edited |= set(names(tree, "diff", "--name-only", "--no-renames"))
         edited |= set(names(tree, "ls-files", "--others", "--exclude-standard"))
     texts = {}
     for path in paths:
         file = tree / path
-        if path in edited and file.is_file() and file.stat().st_size <= BIGGEST:
+        if path in edited and not file.is_symlink() and file.is_file() and file.stat().st_size <= BIGGEST:
             texts[path] = file.read_text(encoding="utf-8", errors="replace")
     asked = [path for path in paths if path not in edited]
     if not asked:
@@ -137,10 +138,30 @@ def _aliases(tree: Path, commit: str = "", listed: set[str] | None = None) -> li
     return found
 
 
+def raw_imports(path: str, text: str) -> list[tuple[str, ...]]:
+    """Keep each from-group intact. Resolution depends on the importing folder and its siblings."""
+    if path.endswith(PY):
+        found = []
+        for module, listed in PY_FROM.findall(text):
+            listed = COMMENT.sub("", listed).strip("()").replace("\n", " ")
+            found.append(("from", module, *(item.split()[0] for item in listed.split(",") if item.split())))
+        for line in PY_IMPORT.findall(text):
+            names = COMMENT.sub("", line).split(";")[0].split(",")
+            found.extend(("python", item.split()[0].replace(".", "/")) for item in names if item.split())
+        return found
+    if path.endswith(".go"):
+        specs = GO_LINE.findall(text) + [spec for block in GO_BLOCK.findall(text) for spec in QUOTED.findall(block)]
+        return [("package", spec) for spec in specs]
+    if path.endswith(OTHER):
+        return [("package", name.replace(".", "/")) for name in DOTTED_IMPORT.findall(text)]
+    return [("script", spec) for spec in JS_IMPORT.findall(text)]
+
+
 class Graph:
     """Which files import each file. Imports by tests do not count: a test is no screen."""
 
-    def __init__(self, tree: Path, base: str, skip: tuple[str, ...] = (), *, commit: str = "") -> None:
+    def __init__(self, tree: Path, base: str, skip: tuple[str, ...] = (), *, commit: str = "",
+                 imports: dict[str, list[tuple[str, ...]]] | None = None) -> None:
         """`skip`: the folders of the records of the tasks. They hold no code, and the archive grows with each task."""
         listed = set(paths_at(tree, commit, skip) if commit else paths(tree, skip, others=True))
         known = listed if commit else listed | set(paths_at(tree, base, skip))    # also files the task deleted
@@ -172,10 +193,17 @@ class Graph:
         self.aliases = _aliases(tree, commit, listed if commit else None)
         self.users: dict[str, set[str]] = defaultdict(set)
         code = sorted(path for path in listed if path.endswith(READ) and not TEST.search(path))
-        for path, text in _texts(tree, code, commit).items():
-            for used in self._imports(path, text):
-                if used != path:
-                    self.users[used].add(path)
+        if imports is None:
+            imports = {}
+            for start in range(0, len(code), 256):
+                texts = _texts(tree, code[start:start + 256], commit)
+                imports.update((path, raw_imports(path, text)) for path, text in texts.items())
+        self.dependencies = {}
+        for path in code:
+            used = self.resolve(path, imports.get(path, [])) - {path}
+            self.dependencies[path] = used
+            for target in used:
+                self.users[target].add(path)
 
     def _find(self, key: str) -> str | None:
         return self.exact.get(key) or self.tails.get(key)
@@ -185,27 +213,21 @@ class Graph:
         return self._find(key) or (self.singles.get(key) if "/" not in key else None)
 
     def _imports(self, path: str, text: str) -> set[str]:
+        return self.resolve(path, raw_imports(path, text))
+
+    def resolve(self, path: str, imports: list[tuple[str, ...]]) -> set[str]:
         found = set()
-        if path.endswith(PY):
-            for module, listed in PY_FROM.findall(text):
+        for kind, module, *items in imports:
+            if kind == "from":
                 base = self._python(path, module)
-                listed = COMMENT.sub("", listed).strip("()").replace("\n", " ")
-                items = [item.split()[0] for item in listed.split(",") if item.split()]
                 hits = {self._module(f"{base}/{item}" if base else item) for item in items} - {None}
-                found |= hits or ({self._module(base)} - {None})
-            for line in PY_IMPORT.findall(text):
-                line = COMMENT.sub("", line).split(";")[0]
-                found |= {self._module(item.split()[0].replace(".", "/")) for item in line.split(",") if item.split()}
-        elif path.endswith(OTHER):
-            if path.endswith(".go"):
-                specs = GO_LINE.findall(text) + [spec for block in GO_BLOCK.findall(text)
-                                                 for spec in QUOTED.findall(block)]
+                found |= hits or {self._module(base)}
+            elif kind == "python":
+                found.add(self._module(module))
+            elif kind == "package":
+                found.add(self._package(module))
             else:
-                specs = [name.replace(".", "/") for name in DOTTED_IMPORT.findall(text)]
-            found |= {self._package(spec) for spec in specs}
-        else:
-            for spec in JS_IMPORT.findall(text):
-                found.add(self._script(path, spec))
+                found.add(self._script(path, module))
         return found - {None}
 
     def _package(self, spec: str) -> str | None:
@@ -293,12 +315,12 @@ def changed(team: Team, tree: Path, base: str) -> dict[str, str]:
     return {path: why for path in edited if (why := reason(path, team, graph))}
 
 
-def planned(team: Team, tree: Path, scope: list[str]) -> dict[str, str]:
+def planned(team: Team, tree: Path, scope: list[str], *, graph: Graph | None = None) -> dict[str, str]:
     """The core files among the files that the task plans to change."""
     files = [path for path in paths(tree, team.record_roots) if any(matches(path, item) for item in scope)]
     if not files:
         return {}
-    graph = Graph(tree, "HEAD", team.record_roots)
+    graph = graph or Graph(tree, "HEAD", team.record_roots)
     return {path: why for path in files if (why := reason(path, team, graph))}
 
 

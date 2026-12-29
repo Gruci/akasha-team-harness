@@ -180,7 +180,7 @@ def handoff(task: Task) -> list[str]:
         value = " ".join(fields.get(name.lower(), "").split())
         if value and not _NONE.fullmatch(value):
             limit = share - len(name) - 4
-            lines.append(f"{name} · " + (value if len(value) <= limit else value[:limit - 1] + "…"))
+            lines.append(f"{name} · " + (value if len(value) <= limit else f"read {NOTES} for the full field"))
     return lines
 
 

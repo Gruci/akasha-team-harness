@@ -11,7 +11,7 @@ the merged rules, also when its checkout is old.
 [team]
 admins = ["lead", "dba"]           # GitHub names: they keep the rules, and approve a change of the structure
 agents = ["ops-bot"]               # GitHub names of agent accounts: a person approves their result before the merge
-version = "2.4.2"                  # the Akasha of the team: the CI, the watch, and each computer run it
+version = "2.5.0"                  # the Akasha of the team: the CI, the watch, and each computer run it
 
 [risk]
 paths = ["db/**", "**/migrations/**", "deploy/**"]     # only an administrator changes them
@@ -105,7 +105,7 @@ approves the preview of their own request; the person who asked an agent account
 | `admins` | The GitHub names of the administrators. Only they change `akasha.toml`, `.github/`, CODEOWNERS, and the paths of `[risk]`. They change the GitHub settings, and get the questions of `akasha help` and the reports of the watch. The AI talks with them as with developers, and they can make a task without a screen (`[preview] screens`) |
 | `own_procedure` | The GitHub names of the people who keep the own procedure of the repository outside Akasha, for example the administrator who built it. Akasha does not stop their work outside its tasks (their own work copies, edits in the main checkout, their merges), and the watch accepts their pull requests when the checks passed. The other rules (a force push, a push to the default branch, `.env`) stay |
 | `agents` | The GitHub names of agent accounts: a program (the relay) runs their sessions and gives them the requests of people. Each task of such an account is an agent task, without a preview: the person approves the result before the merge. An agent account has the rules of a teammate, so it cannot also be in `admins` or `own_procedure`. An older Akasha does not know this key: it treats an agent account as a teammate, which needs a preview |
-| `version` | An administrator sets the team version. `akasha setup` fills an empty setting. CI and the watch run that version. A different patch prompts an update. A different minor version prevents starting, continuing or landing a task. Set `version = "2.4.2"` and update clients to propose new shared definitions in previews when the team uses [definitions](#definitions). See [updating Akasha](admin.md#change-the-rules-or-update-akasha) |
+| `version` | An administrator sets the team version. `akasha setup` fills an empty setting. CI and the watch run that version. A different patch prompts an update. A different minor version prevents starting, continuing or landing a task. New definitions in previews require 2.4.2 or later. [Team knowledge](team-knowledge.md) requires 2.5.0. See [updating Akasha](admin.md#change-the-rules-or-update-akasha) |
 
 ## `[risk]`
 
@@ -274,7 +274,7 @@ tests = ["tests/contracts/test_corp_count.py"]                        # the test
 
 | With the list on | The rule |
 |:--|:--|
-| A value row of a preview | Names an existing definition or uses `data-akasha-definition="local"` for a screen-only value. A 2.4.2 team can also propose a new key as shown below. |
+| A value row of a preview | Names an existing definition or uses `data-akasha-definition="local"` for a screen-only value. A team on 2.4.2 or newer can also propose a new key as shown below. |
 | A new public entry | A new address of the server, and a name that an entry file of an area (`public` of `[boundaries]`) newly gives out, is in the `entry` of a definition, or has a row `entry` in `## Public changes` of `plan.md` that names exactly that entry (`GET /api/health`, or `path::name`) with the reason |
 | A new definition | Each person adds one. It has a key, a label, a meaning, an implementation, and tests that are in the code; the blocks are in the order of their keys |
 | A change of a definition | Only a task of an administrator changes or removes a block, with a row `change` of that key in the plan. A change of blanks or comments is no change |
@@ -329,7 +329,7 @@ has no cycle while it runs.
 
 ## The sheet of an area: `area.toml`
 
-The map of the product is one sheet in the folder of each area of `[core] areas`. `akasha map --draft` writes the
+The optional product map uses one sheet in the folder of each area of `[core] areas`. `akasha map --draft` writes the
 first sheets, and `akasha map` joins them with the code.
 
 ```toml

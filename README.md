@@ -1,103 +1,114 @@
-**English** | [한국어](README.ko.md)
+**English** · [한국어](README.ko.md)
 
 <div align="center">
 
-<img src="docs/readme/banner.svg" width="860" alt="Akasha · A team harness for Claude Code and Codex">
+<img src="docs/readme/banner.svg" width="860" alt="Akasha · a team harness for Claude Code and Codex">
 
-<h3>Your team’s knowledge grows with the product you build together.</h3>
+<img src="https://img.shields.io/badge/version-2.5.0-7c3aed" alt="Version 2.5.0">
+<img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 or newer">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license"></a>
 
-<img src="https://img.shields.io/badge/version-2.4.2-7c3aed" alt="Version 2.4.2">
-<a href="#license"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license"></a>
-<img src="https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white" alt="Python 3.11 or later">
-<img src="https://img.shields.io/badge/engines-Claude%20Code%20%C2%B7%20Codex-111827" alt="Engines: Claude Code and Codex">
-
-[How teams work](#how-teams-work) · [Quick start](#quick-start) · [Operating Akasha](#operating-akasha) · [Docs](docs/README.md) · [Releases](https://github.com/Gruci/akasha-team-harness/releases)
+[Get started](#get-started) · [Approvals](#what-needs-approval) · [Team knowledge](#where-do-team-decisions-live) · [Documentation](docs/README.md) · [Releases](https://github.com/Gruci/akasha-team-harness/releases)
 
 </div>
 
-**Akasha is an open-source AI harness for teams building one product together with Claude Code and Codex.**
+**Akasha helps teams using Claude Code and Codex propose, review and merge changes in one GitHub repository.** Each task gets its own branch and workspace. A teammate starting a new conversation can trace earlier decisions to the code and tests that implement them.
 
-When a teammate spots an exception in a preview, the agent implements the agreed behavior and writes a test for it. The next person can pick up that decision in a fresh session, even with a different agent. Nobody needs to pass along a chat transcript or register a rule by hand.
+> Add the progress percentage from the learner dashboard to the CSV export.
 
-<img src="docs/readme/how-it-works.svg" width="1120" alt="Two teams and an agent work in parallel. Changes merge one at a time after checks against the latest product. The next team uses the merged code and tests to reuse matching rules, keep different rules separate, or ask when an unresolved decision affects the result.">
+Suppose a learner has finished two out of three lessons. The dashboard shows **66%** and an older report shows **67%**. Searching for “progress” finds both. Which value belongs in the CSV?
 
-## How teams work
+1. The agent locates both calculations, their callers and the tests that exercise them.
+2. A dashboard test confirms that the display drops the fractional part. The agent shows a sample CSV row and explains what will happen to the existing report.
+3. After approval, the agent reuses the dashboard calculation and checks that the CSV shows 66% and the older report still shows 67%.
 
-### Describe the outcome you want
+If the team has never decided how a suspended enrollment affects progress, the agent shows how the options change the result and asks about that decision.
 
-Start in your own words. The agent checks related features and tests first. For a new screen or business rule, it shows you what would change. Point out any missing conditions as you review the preview. Asking a question or requesting a revision leaves the task open for approval.
+## Get started
 
-| Work requested | What you review |
+Install Git, GitHub CLI (`gh`), Python 3.11 or newer, and Claude Code or Codex. Run `gh auth login` with an account that can write to the product repository. On Windows, use `py -3` in place of `python3`.
+
+### Join a team that already uses Akasha
+
+Pull the latest default branch. Install the version your team selected from the root of the product repository.
+
+| Tool | Instructions |
 |---|---|
-| A [preauthorized routine edit](docs/team-config.md#quick) | No individual sign-off while the change stays within the agreed limits. |
-| A small fix in one area | Compare the before and after, then approve the change. |
-| A new screen or business rule | Review the behavior and expected results in the preview before approving. |
-| An administrator’s [task without a screen](docs/how-it-works.md#a-task-without-a-screen) | The administrator approves the behavior and risks. An agent reviews the implementation plan. |
-| A request sent through a relay to an agent account | The requester approves the finished result before it merges. |
+| Claude Code | Run `claude plugin marketplace add ./.github/akasha` followed by `claude plugin install akasha@akasha` in a terminal. |
+| Codex | Run the install command in the repository’s `AGENTS.md`. In a new session, run `python3 -m akasha doctor` to check readiness. |
 
-When several tasks are ready in the same session, you can [approve selected tasks together](docs/how-it-works.md#selecting-the-tasks-a-question-covers). Progress updates need no reply while the approved scope stays the same.
+Open a new conversation and describe the change you want. A teammate forwarding a request works under their own account. To take requests directly from chat, the team can configure a [relay and an agent account](docs/admin.md#agent-accounts).
 
-### Work in parallel on one product
+### Set up a repository for the first time
 
-Akasha gives each task its own workspace and pull request in the same GitHub repository. When [tasks overlap](docs/how-it-works.md#many-people-at-the-same-time), the agents check each other’s changes to shared files. For new features, a second agent reviews the plan and the result. Each change goes through the team’s checks and product tests.
+One repository administrator chooses a version from the [available releases](https://github.com/Gruci/akasha-team-harness/releases) and handles setup.
 
-Changes merge one at a time. Each later task picks up earlier changes, resolves conflicts and runs the checks again.
-
-### Carry the decision into the next task
-
-The agent uses the [product map](docs/how-it-works.md#the-map-of-the-product) to find related features, then reads the merged code and tests to see which conditions affect the result. When two features use the same rule, it reuses the implementation and tests both features. If the same term means different things, it keeps the behaviors separate.
-
-**An important condition deserves a test even if someone mentions it only once.** An exception requested for a single task stays with that task. On teams that use [shared definitions](docs/team-config.md#definitions), the agent links each shared rule to its implementation and tests.
-
-Sometimes a request conflicts with an existing rule, the result depends on which teams it covers, or the team needs a new policy. The agent first looks for a decision the team has already made. Only if the evidence leaves the choice open does it show **how the outcomes differ** and ask you to decide.
-
-## Quick start
-
-One GitHub repository administrator sets up Akasha. If your team already uses it, check the prerequisites below and [join the existing team](#join-an-existing-team).
-
-To work directly in the repository, install Git, the GitHub CLI (`gh`), Python 3.11 or later, and Claude Code or Codex. Run `gh auth login` with an account that has write access. Start in the repository root. On Windows, replace `python3` with `py -3` in the commands below.
-
-### Set up a team
-
-Follow the instructions for the tool you use.
-
-**Claude Code** users install the plugin in Claude Code.
+In **Claude Code**, install the plugin.
 
 ```text
 /plugin marketplace add Gruci/akasha-team-harness
 /plugin install akasha@akasha
 ```
 
-**Codex** users install the package in the Python environment used by their hooks and preview the changes.
+For **Codex**, install 2.5.0 in the Python environment used by the hooks. [Download the wheel](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.5.0) or run the following command.
 
 ```sh
-python3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.2"
-python3 -m akasha setup --dry-run
+python3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.5.0"
 ```
 
-Then ask your agent to prepare the repository.
+Then open the **product repository** and ask the agent to preview setup.
 
-> Set up Akasha for this repository. Show me which files and GitHub settings would change. Flag conflicts with existing team rules and decisions you need me to make.
+> Show me what Akasha would change. Check where CI runs the tests, list the files that would change and explain which GitHub permissions we need.
 
-The administrator follows the [setup guide](docs/admin.md) to check required tests, branch protection and where records are stored. Once the administrator applies the settings and merges the setup pull request, teammates can join.
+You can also run `python3 -m akasha setup --dry-run`. It reads existing settings and suggests recognizable CI commands without executing them or writing configuration. Choose the required checks, branch protection and record location. Follow the [administrator guide](docs/admin.md) to merge the setup PR. Add area descriptions when they become useful.
 
-### Join an existing team
+Teams moving to 2.5.0 should follow the [upgrade procedure](docs/admin.md#change-the-rules-or-update-akasha). A 2.4.x client and a 2.5.x team pin are incompatible when starting or resuming tasks.
 
-Pull the default branch after setup merges. Install the version your team selected.
+## What needs approval?
 
-- **Claude Code** users run `claude plugin marketplace add ./.github/akasha` followed by `claude plugin install akasha@akasha` in a terminal.
-- **Codex** users run the installation command in the repository’s `AGENTS.md`. In a new session, run `python3 -m akasha doctor` to check readiness.
+<img src="docs/readme/how-it-works.svg" width="1120" alt="People work independently, check against the latest changes and merge in order. The next task starts with the merged code and tests.">
 
-Open a new conversation and describe the change you want. If you lack repository access, you can remove sensitive details and pass the request to a teammate. They work under their own account. Forwarding your request does not count as your approval. Requests from workplace chat require a [relay and an agent account](docs/admin.md#agent-accounts) operated by your team.
+| Change | What people review |
+|---|---|
+| A [preauthorized routine edit](docs/team-config.md#quick) | No individual approval within the allowed scope. The list starts empty. |
+| A small change in one area | Compare the before and after versions. |
+| A new feature or business rule | Approve the behavior and exceptions in a preview. A separate agent reviews the plan and result. |
+| An administrator’s [task without a screen](docs/how-it-works.md#a-task-without-a-screen) | Approve the behavior and risks. |
+| A task submitted through a relay | The requester approves the finished result before merge. |
 
-## Operating Akasha
+Questions and requests for changes never count as approval. You can [approve selected tasks together](docs/how-it-works.md#selecting-the-tasks-a-question-covers) in one conversation. A wider change can require additional review.
 
-- **Approvals and reviews** · The list of preauthorized edits starts empty. A small fix moves to full review if its impact grows. Changing or expanding existing policy requires an administrator. [Core code review](docs/admin.md#approve-a-core-change) and required GitHub reviews still apply.
-- **Checks and merges** · Akasha checks that [approved rules link to tests](docs/how-it-works.md#the-preview-specifies-the-change) and that the reviewed work is current. Review the preview and run the tests to verify business results. If Akasha cannot confirm configured [branch protection](docs/admin.md#server-rules), it holds new merge requests. Where protection is unavailable, a watch can report a manual merge only after it happens.
-- **Records and access** · Previews, plans and result summaries enter [Git history](docs/how-it-works.md#where-akasha-keeps-its-data). Relay tasks also store the original request. Keep personal information and secrets out. Approval records cannot prove who typed a message. The team manages access and environment isolation.
-- **Deployment and recovery** · Connect a [deployment workflow](docs/team-config.md#deploy) to track what goes live after a merge. Reverting code does not restore data.
+[Concurrent tasks](docs/how-it-works.md#many-people-at-the-same-time) merge one at a time. Later tasks take in earlier changes, resolve conflicts and run checks again. Required GitHub reviews and [administrator approval for core changes](docs/admin.md#approve-a-core-change) still apply.
 
-[Task workflow](docs/how-it-works.md) · [Team settings](docs/team-config.md) · [Commands](docs/commands.md) · [Upgrade guide](docs/admin.md#change-the-rules-or-update-akasha) · [2.4.2 downloads and release notes](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.4.2)
+## Where do team decisions live?
+
+Start with merged code and tests. When the team needs to keep aliases, scope, exceptions and reasons together, it can review a [team knowledge record](docs/team-knowledge.md) alongside the change. Terms with a [shared definition](docs/team-config.md#definitions) refer back to that definition.
+
+- An administrator handles changes to an existing outcome or scope. A teammate can add a condition when Akasha can establish that it does not overlap earlier conditions.
+- A change to a record or a linked file needs a passing run of the referenced test in a required check. Skipped cases do not count.
+- An independent reviewer checks whether the assertions cover the intended behavior. Search results tell the reviewer where to look.
+
+```sh
+python3 -m akasha context "Export dashboard progress to CSV"
+python3 -m akasha find "progress"
+python3 -m akasha map --knowledge --json
+```
+
+`context` summarizes relevant policies, code and tests in up to 2,000 characters. Use `find` for a wider search. The JSON export reads the remote default branch and reports the state of references. It contains no history of past test runs.
+
+## Before you rely on the workflow
+
+- Previews, plans and result summaries enter [Git history](docs/how-it-works.md#where-akasha-keeps-its-data). Relay tasks also store the original request. Keep personal information and secrets out. An approval record cannot establish who typed a message. The team manages access and environment isolation.
+- If Akasha cannot verify configured [branch protection](docs/admin.md#server-rules), it holds new merge requests. Where protection is unavailable, the watch can flag manual merges only after they happen.
+- Connect a [deployment workflow](docs/team-config.md#deploy) to track what reaches production. Reverting code does not restore data.
+
+[Task workflow](docs/how-it-works.md) · [Team settings](docs/team-config.md) · [Commands](docs/commands.md) · [Upgrades and recovery](docs/admin.md#change-the-rules-or-update-akasha)
+
+## Changelog
+
+| Version | Highlights |
+|---|---|
+| [2.5.0](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.5.0) | Record the scope and evidence behind team decisions and verify that linked tests ran. Reviewer context excludes worker notes. Setup previews now identify existing CI steps. |
 
 ## License
 

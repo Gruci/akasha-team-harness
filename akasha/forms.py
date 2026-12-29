@@ -83,8 +83,8 @@ PLAN = """\
 ## Approach
 
 <!-- A few lines: what the change does and why this way. Then the facts that the steps stand on, each with its file
-     and line: how the code and the data work now, each caller and reader of what will change, and what `akasha map`
-     and `akasha find <words>` showed. Cite the existing entry and a test or use. Reuse it first, extend it for
+     and line: how the code and the data work now, each caller and reader of what will change, and relevant evidence from
+     `akasha context`. Expand with `find` or a folder map only when needed. Cite the existing entry and a test or use. Reuse it first, extend it for
      the same responsibility, or explain the smallest new implementation and why the closest match differs.
      For a shared meaning, cite the uses, effective period, exclusions and a case that distinguishes it
      from similar concepts. When future reuse is uncertain, keep the rule in the proven scope. -->
@@ -93,7 +93,8 @@ PLAN = """\
 
 <!-- The work in the order to build it. One step is small enough for one go. Akasha reads `files`, `rules`, and
      `tests` (the check `scope`): each file of code that the task changes is in a step, and each rule of the preview
-     is in a step. A test file needs no step. Nobody marks a step as done: Akasha sees it in the change. `rules`
+     is in a step. Name each team-knowledge path literally under files, including schema.json on first use.
+     A test file needs no step. Nobody marks a step as done: Akasha sees it in the change. `rules`
      holds only the keys of the rules of the preview that the step builds, with a comma between two: Akasha reads
      no other piece of that line as a key (`csv-filter;` is none). Akasha checks the steps before the review.
 

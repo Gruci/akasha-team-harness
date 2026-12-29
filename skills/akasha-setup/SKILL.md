@@ -26,8 +26,8 @@ gives the command written here as `akasha`. Talk with the person in their langua
    Where GitHub does not protect the default branch now, it records `[server] rules = "akasha"` and adds the watch.
    If a checker of the repository allows only listed files at the top, move `akasha.toml` to `.github/akasha.toml`
    and run `akasha setup` again: Akasha reads it there too.
-4. Draw the map of the product before any other rule: see "The map of a repository that has code" below. Each
-   later task reads it to find where its code goes, so it comes first.
+4. On an existing product, keep area boundaries optional. Use the diagnosis to distinguish enforced checks
+   from candidates. Defer unrelated decisions. Never run copied CI or README commands on the strength of a match.
 5. Read the own agent rules of the repository: `CLAUDE.md`, `AGENTS.md`, `.claude/skills/*/SKILL.md`, the hooks in
    `.claude/settings.json`, the gates or scripts that they run, and the documents they point to. Decide with the
    person who keeps that own procedure (often the administrator who built it) → `[team] own_procedure`: Akasha does
@@ -114,11 +114,11 @@ gives the command written here as `akasha`. Talk with the person in their langua
     repository. The akasha-join skill helps each of them. The administrator runs the first command too: the
     marketplace file of the repository then fixes the Akasha of each computer.
 
-## The map of a repository that has code
+## Optional area policy for an existing product
 
-The map tells each AI that comes later, on any computer and with any agent engine, what each part of the product
-keeps and whom it uses. Without it, new code goes into the nearest folder, and the same work appears in two places.
-The map is a sheet (`area.toml`) in the folder of each area, and `akasha map` joins the sheets with the code.
+Only when the administrator requests structural enforcement, follow the procedure below in a dedicated task.
+On ordinary setup, preserve existing policies and skip this section. Never require area descriptions, a glossary
+or team knowledge files to start work.
 
 1. Look at the folders with the person and name the folder of one area: `[core] areas`, for example `domains/*`,
    `services/*`, or `src/features/*`. One area keeps one coherent business responsibility. Then name the file of an
@@ -185,8 +185,8 @@ that others install. Do not choose versions for the team, and do not make a lock
 
 ## A repository that has code
 
-The definitions and the boundaries stay off. `akasha map --report` shows what Akasha observes: read it with the
-administrator, who decides what becomes a rule. Do not turn an observation into a rule yourself: the direction
+Keep existing definitions and boundaries. On first setup they default to off.
+Offer `akasha map --report` only when the administrator wants to examine candidate policies. Do not turn an observation into a rule yourself: the direction
 of the imports of today is not the right structure for that reason. Each decision is a task of an administrator
 without a screen. The person approves the scope after AI review of the plan.
 

@@ -76,8 +76,10 @@ def _reason(root: Path, slug: str, team: Team, sha: str) -> str:
     if config.shown(root, f"{sha}^1") is None:
         return ""                                     # the setup of Akasha itself: no task yet
     author = str((pull.get("user") or {}).get("login") or "").lower()
-    if author in team.own_procedure and not str((pull.get("head") or {}).get("ref") or "").startswith(
-            team.branch_prefix):
+    from akasha.knowledge_format import is_path
+    changed = repo.names(root, "diff", "--name-only", "--no-renames", f"{sha}^1", sha)
+    if author in team.own_procedure and not any(map(is_path, changed)) and not str(
+            (pull.get("head") or {}).get("ref") or "").startswith(team.branch_prefix):
         return ""                                     # the own procedure of the repository, of a person who keeps it
     task = parse_block(pull.get("body") or "")
     if task is None:
@@ -88,7 +90,6 @@ def _reason(root: Path, slug: str, team: Team, sha: str) -> str:
         return f"pull request #{pull['number']} of the agent account @{author} was not an agent task"
     if task.kind == "agent" and task.approval.get("source") != "result":
         return f"pull request #{pull['number']} merged without an approved result"
-    changed = repo.names(root, "diff", "--name-only", "--no-renames", f"{sha}^1", sha)
     # The records folder comes from the files of the merge commit: the path in the block can be old, when the
     # landing moved the records and the update of the pull request did not arrive
     own = folders_of(team, changed, [task.id])

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import json
 import posixpath
 import re
 import subprocess
@@ -25,12 +24,12 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from akasha import core
+from akasha import core, index_cache
 from akasha.checks import matches
 from akasha.config import STATE_DIR, Team
-from akasha.repo import git, names, paths, write_whole
+from akasha.repo import git, names, paths
 
-READER = 2                     # the version of the reader: a change of it drops the kept maps
+READER = 3                     # the version of the reader: a change of it drops the kept maps
 CACHE = STATE_DIR / "map.json"
 MOST = 12_000                  # characters of the map in the output of `akasha start`
 FOUND = 20                     # the answers of `akasha find`
@@ -79,6 +78,7 @@ class FileMap:
     addresses: list[str] = field(default_factory=list)                         # text like an address: JS and TS
     exports: list[str] = field(default_factory=list)       # the names that the file says it gives out: a plain
     #                                                        __all__ of Python, `export { a, b }` of TypeScript
+    raw_imports: list[tuple[str, ...]] = field(default_factory=list)
     unread: str = ""               # why Akasha could not read all of it, or ""
 
 
@@ -291,14 +291,17 @@ def read_plain(path: str, text: str) -> FileMap:
 
 def read_file(path: str, text: str) -> FileMap:
     if path.endswith(core.PY):
-        return read_python(text)
-    return read_plain(path, text) if path.endswith(core.OTHER) else read_script(path, text)
+        found = read_python(text)
+    else:
+        found = read_plain(path, text) if path.endswith(core.OTHER) else read_script(path, text)
+    found.raw_imports = core.raw_imports(path, text)
+    return found
 
 
 def _restore(data: dict) -> FileMap:
     return FileMap([Symbol(**item) for item in data.get("symbols", [])],
                    [tuple(item) for item in data.get("routes", [])], list(data.get("addresses", [])),
-                   list(data.get("exports", [])), str(data.get("unread") or ""))
+                   list(data["exports"]), [tuple(item) for item in data["raw_imports"]], data["unread"])
 
 
 class Map:
@@ -315,56 +318,59 @@ class Map:
             listed, edited = list(blobs), set()
         else:
             listed = paths(tree, skip, others=True)
-            edited = set(names(tree, "diff", "--name-only", "--no-renames", "HEAD")) | \
-                set(names(tree, "ls-files", "--others", "--exclude-standard"))
+            edited = set(names(tree, "diff", "--name-only", "--no-renames"))
             staged = names(tree, "ls-files", "-s")
             blobs = {entry.split("\t", 1)[1]: entry.split()[1] for entry in staged if "\t" in entry}
         self.listed = listed
         listed = [path for path in listed if path.endswith(core.READ) and not core.TEST.search(path)]
-        kept = self._kept(keep)
+        self.keep = keep
+        self.blobs = {p: blob for p, blob in blobs.items() if p not in edited}
+        cache = keep / CACHE if keep is not None else None
+        kept = index_cache.read(cache, READER)
         self.files: dict[str, FileMap] = {}
         ids, missing = {}, []
         for path in listed:
-            ids[path] = blobs.get(path, "") if path not in edited else ""
-            if ids[path] and ids[path] in kept:
-                self.files[path] = _restore(kept[ids[path]])
-            else:
-                missing.append(path)
-        texts = {} if not missing else _blob_texts(tree, {path: blobs[path] for path in missing}) if commit \
-            else core._texts(tree, missing)
-        for path in missing:
-            if path not in texts:
-                self.files[path] = FileMap(unread="the file is larger than 1 MB, or Akasha cannot read it")
-                continue
-            if not ids[path]:
-                ids[path] = "text:" + hashlib.sha256(texts[path].encode("utf-8", errors="replace")).hexdigest()
-            self.files[path] = _restore(kept[ids[path]]) if ids[path] in kept else read_file(path, texts[path])
-        if keep is not None and missing:
-            self._keep(keep, {ids[path]: asdict(found) for path, found in self.files.items() if ids.get(path)})
+            key = ids[path] = index_cache.key(path, self.blobs.get(path, ""))
+            if key in kept:
+                try:
+                    self.files[path] = _restore(kept[key])
+                    continue
+                except (TypeError, KeyError, ValueError, AttributeError):
+                    kept.pop(key, None)
+            missing.append(path)
+        for start in range(0, len(missing), 256):
+            group = missing[start:start + 256]
+            texts = self.read_texts(group)
+            for path in group:
+                if path not in texts:
+                    self.files[path] = FileMap(unread="the file is larger than 1 MB, or Akasha cannot read it")
+                    continue
+                key = ids[path] = index_cache.key(path, self.blobs.get(path, ""), texts[path])
+                self.files[path] = _restore(kept[key]) if key in kept else read_file(path, texts[path])
+        # Restore Git order, including when cached and changed files interleave.
+        self.files = {path: self.files[path] for path in listed}
+        if cache is not None and missing:
+            index_cache.save(cache, READER, {ids[path]: asdict(v) for path, v in self.files.items() if ids[path]})
         self._graph = graph
+        self._cases = None
 
-    @staticmethod
-    def _kept(keep: Path | None) -> dict:
-        if keep is None:
-            return {}
-        try:
-            data = json.loads((keep / CACHE).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return data.get("files", {}) if isinstance(data, dict) and data.get("reader") == READER else {}
+    def read_texts(self, group: list[str]) -> dict[str, str]:
+        if self.commit:
+            return _blob_texts(self.tree, {path: self.blobs[path] for path in group})
+        return core._texts(self.tree, group)
 
-    @staticmethod
-    def _keep(keep: Path, files: dict) -> None:
-        try:
-            (keep / CACHE).parent.mkdir(parents=True, exist_ok=True)
-            write_whole(keep / CACHE, json.dumps({"reader": READER, "files": files}, ensure_ascii=False))
-        except OSError:
-            pass                                      # the copy only saves time
+    @property
+    def cases(self):
+        from akasha import case_index
+        if self._cases is None:
+            self._cases = case_index.build(self)
+        return self._cases
 
     @property
     def graph(self) -> core.Graph:
         if self._graph is None:
-            self._graph = core.Graph(self.tree, self.commit or "HEAD", self.team.record_roots, commit=self.commit)
+            self._graph = core.Graph(self.tree, self.commit or "HEAD", self.team.record_roots + (self.team.work_dir,),
+                                     commit=self.commit, imports={p: v.raw_imports for p, v in self.files.items()})
         return self._graph
 
     def area(self, path: str) -> str:
@@ -612,7 +618,7 @@ def usual_words(found: Map, area: str) -> list[str]:
     return lines
 
 
-def _sheet_lines(team: Team, tree: Path, found: Map, scope: list[str]) -> list[str]:
+def _sheet_lines(team: Team, tree: Path, found: Map, scope: list[str], title: str = "") -> list[str]:
     """The place of the task on the map of the product: the sheet of each area of the scope, and where the whole
     map is. [] before the map is drawn."""
     from akasha import sheets
@@ -633,35 +639,46 @@ def _sheet_lines(team: Team, tree: Path, found: Map, scope: list[str]) -> list[s
         uses = ", ".join(sheets.short(sheets.resolve(name, areas) or name, areas) for name in sheet.uses) or "none"
         lines.append(f"area — {area}: {sheet.purpose} · uses {uses}"
                      + (f" · writes {', '.join(sheet.tables)}" if sheet.tables else ""))
-        lines += [f"decision — {area} · {' '.join(item.split())}" for item in sheet.decisions]
+        terms = {word for word in query_words(title) if len(word) > 1} | korean_stems(title)
+        decisions = sorted(sheet.decisions, key=lambda s: -sum(t in s.casefold() for t in terms))
+        if len(decisions) > 3:
+            lines.append(f"{len(decisions) - 3} other area decisions · see {sheets.place(area)}")
+        lines += [f"decision — {area} · {' '.join(item.split())}" for item in decisions[:3]]
     return lines + ["area — `akasha map` shows the whole map: each area with what it keeps. Code that belongs to "
                     "another area goes there, and a use of an area that the sheet does not name needs its name in "
                     "`uses`"]
 
 
 def start_lines(team: Team, tree: Path, keep: Path | None, scope: list[str], title: str = "",
-                *, graph: core.Graph | None = None) -> list[str]:
-    """What `akasha start` shows about the code, in this order: what to follow first (the guides of the team, the
-    rules for names), then the code as it is now (the names of nearby code, the map, the shared components)."""
-    from akasha import definitions, naming, reuse
+                *, graph: core.Graph | None = None, collect: bool = False, review: bool = False):
+    """Structured evidence for a worker or reviewer. The final caller owns the length budget."""
+    from akasha import definitions, knowledge, naming, reuse
+    from akasha.context import ContextItem, render
     found = Map(tree, team, keep, graph=graph)
     items, candidates = reuse.definition_matches(found, scope, title)
     targets = scope or [definitions.split(ref)[0] for item in items for ref in item.implementation]
     if not targets and title:
         targets = list(dict.fromkeys(path for path, _ in found.find(title.split())[:3]))
     files = [path for path in found.listed if any(matches(path, item) for item in targets)] + list(targets)
-    guides = list(dict.fromkeys(item for step in ("plan", "build") for item in team.guides.get(step, ())))
-    lines = [f"guides — {' · '.join(guides)}"] if guides else []
-    lines += reuse.guidance(found, files)
-    lines += reuse.definition_lines(items)
-    lines += _sheet_lines(team, tree, found, targets)
-    lines += naming.lines(files)
+    roles = ("plan", "review") if review else ("plan", "build")
+    guides = list(dict.fromkeys(item for step in roles for item in team.guides.get(step, ())))
+    policy = [f"guides — {' · '.join(guides)}"] if guides else []
+    policy += reuse.guidance(found, files)
+    risks = [p for p in files if any(matches(p, pat) for pat in team.risk_paths + team.core_paths)]
+    if risks:
+        policy.append("protected paths — " + ", ".join(dict.fromkeys(risks)))
+    output = [ContextItem("policy", line, 0, "akasha.toml", required=True) for line in policy]
     areas = _areas_of(found, targets)
     compact = sum(len(held.symbols) for area in areas for held in found.under(area).values()) > 10
     if title or compact:
-        lines += reuse.suggestions(found, title, targets, items)
+        output += reuse.collect_evidence(found, title, targets, items)
+    output += [ContextItem("definition", line, 1, definitions.FILE) for line in reuse.definition_lines(items)]
+    output += [ContextItem("knowledge", line, 1, knowledge.ROOT)
+               for line in knowledge.lookup(found, title, scope, task=collect)]
     if candidates:
-        lines += reuse.definition_lines(candidates, tentative=True)
+        output += [ContextItem("tentative", line, 3) for line in reuse.definition_lines(candidates, tentative=True)]
+    lines = _sheet_lines(team, tree, found, targets, title)
+    lines += naming.lines(files)
     for area in areas[:2]:
         lines += [f"names — {line}" for line in usual_words(found, area)[:1 if compact else 3]]
     if compact:
@@ -675,4 +692,5 @@ def start_lines(team: Team, tree: Path, keep: Path | None, scope: list[str], tit
         lines.append("parts — found: " + " · ".join(f"{path} ({users} files in {areas} other areas import this "
                                                     "file)" for path, users, areas in parts)
                      + ". The count is how far a change reaches, not a model to follow")
-    return reuse.limited(lines)
+    output += [ContextItem("guide", line) for line in lines]
+    return output if collect else render(output)

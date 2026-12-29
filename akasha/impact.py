@@ -62,7 +62,15 @@ def _interface(path: str, text: str) -> tuple | None:
 
 
 def _paths(team: Team, tree: Path, start: str, result: Assessment, graph: core.Graph) -> None:
+    from akasha import knowledge
     files = result.files
+    try:
+        if any(map(knowledge.is_path, files)) or (any(map(knowledge.is_path, graph.listed)) and
+                                                  knowledge.touches(tree, start, team, files)):
+            result.routine = False
+            result.problems.append("team knowledge or its evidence requires a plan and independent review")
+    except (ValueError, RuntimeError, OSError) as error:
+        result.problems.append(f"cannot verify team knowledge: {error}")
     locked = set(touches(list(files), ADMIN_PATHS + team.risk_paths + config.PLACES))
     public = tuple(pattern for rule in team.boundaries for pattern in rule.public)
     areas = set()

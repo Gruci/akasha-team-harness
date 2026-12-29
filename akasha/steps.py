@@ -138,6 +138,12 @@ def examine(plan: str | None, rules: list[str], tree: Path, changed: list[str], 
         -> tuple[str, str, list[str]]:
     """The check: (PASS, FAIL, or NOT_NEEDED, what to do, the notes). `plan`: the text of plan.md, or None for a task
     without a plan (a quick task). `rules`: the keys of the rules of the preview. `own`: the records of the task."""
+    from akasha.knowledge_format import is_path
+    knowledge = [p for p in changed if is_path(p)]
+    if knowledge:
+        explicit = {path for step in parse(plan or "") for path in step.files}
+        if any(p not in explicit for p in knowledge):
+            return "FAIL", "name each team-knowledge file explicitly in - files: of plan.md", []
     if plan is None:
         return "NOT_NEEDED", "the task has no plan", []
     steps = parse(plan)

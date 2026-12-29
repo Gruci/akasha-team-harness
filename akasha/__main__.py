@@ -118,6 +118,8 @@ def _parser() -> argparse.ArgumentParser:
     shown_map.add_argument("--draft", action="store_true",
                            help="for an administrator: write a first sheet (area.toml) for each area without one")
     shown_map.add_argument("--json", action="store_true", help="the map as data, for another program")
+    shown_map.add_argument("--knowledge", action="store_true", help="reviewed records at the default branch tip")
+    shown_map.add_argument("--schema", action="store_true", help="with --knowledge, print the portable record schema")
     shown_map.add_argument("--parts", action="store_true", help="the components that more than one area uses")
     shown_map.add_argument("--report", action="store_true",
                            help="for an administrator: what Akasha observes, before the team turns on a rule")
@@ -130,6 +132,7 @@ def _parser() -> argparse.ArgumentParser:
     context = commands.add_parser("context", help="show relevant rules, decisions, definitions, code and tests")
     context.add_argument("title", nargs="?", default="")
     context.add_argument("--scope", nargs="+", default=[])
+    context.add_argument("--review", action="store_true", help="independent task context without worker notes")
     context.add_argument("--task", default="", help="use the title and work copy of a local task")
     naming = commands.add_parser("names", help="the rules for names: the whole card, or one language")
     naming.add_argument("language", nargs="?", default="")
@@ -165,6 +168,20 @@ def _map(root: Path, args) -> list[str]:
     """The answers of `akasha map` and `akasha find`: of the work copy where the command runs, else of the main
     checkout."""
     from akasha import codemap
+    if args.command == "map" and (args.knowledge or args.schema):
+        from akasha import knowledge
+        if not args.knowledge or (args.schema and args.json) or args.draft or args.path or args.parts or args.report or args.definitions \
+                or args.addresses is not None:
+            raise ValueError("use map --knowledge [--json | --schema] alone")
+        if args.schema:
+            return [knowledge.schema_text().rstrip()]
+        data = knowledge.export(root)
+        if args.json:
+            import json
+            return [json.dumps(data, ensure_ascii=False, sort_keys=True)]
+        return [f"Default branch · {data['source']['commit']} · {data['source']['verification']}"] + [
+            f"{row['id']} · {row['label']} ({row['scope']}) · {row.get('meaning', 'unverified')} · "
+            f"{row['verification']}" for row in data["records"]]
     top = repo.git(Path.cwd(), "rev-parse", "--show-toplevel").stdout.strip()
     here = Path(top) if top else root
     if args.command == "map" and args.report:
@@ -175,7 +192,9 @@ def _map(root: Path, args) -> list[str]:
     team = config.load(here) if args.command == "map" and args.draft else flow.rules(root)
     if args.command == "context":
         if args.task:
-            return flow.context(root, load(root, args.task), [config.pattern(p) for p in args.scope])
+            return flow.context(root, load(root, args.task), [config.pattern(p) for p in args.scope], review=args.review)
+        if args.review:
+            raise ValueError("context --review requires --task")
         return codemap.start_lines(team, here, root, [config.pattern(p) for p in args.scope], args.title) or \
             ["No matches. Try akasha map or a narrower --scope."]
     found = codemap.Map(here, team, root)

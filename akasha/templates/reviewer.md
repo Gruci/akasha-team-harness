@@ -19,7 +19,8 @@ long (`akasha check`). You judge what it cannot see.
    that the AI proposed. Never read `notes.md` of the records: the worker wrote there what it believes about the
    code, and a mistake of the worker must not reach you through it. Read the code itself.
 3. Read the files that `[guides] plan` and `[guides] review` of `akasha.toml` name. They are the rules of the team.
-   Run `context --task <task>` and `find <words>`. Verify actual uses in the source. A file import alone
+   Run `context --task <task> --review`. Expand with `find <words>` or `map <folder>` if needed.
+   Verify actual uses in the source. A file import alone
    cannot prove a call. Check that a new abstraction serves a demonstrated need.
 4. Judge each item of the review that the request names, one by one.
 5. Answer in the form below: the table of the items, the notes, and the review mark.
@@ -39,7 +40,7 @@ Keep these checks in the existing review. Preserve approved previews when fixing
 |:--|:--|
 | R1 Real | Each file, function, table, and caller that the plan names is in the code, and is as the plan tells (you read it). Each source of the box of the values is real, and its formula computes the value from it. Each step tells enough to build it without the conversation: no "TBD", no "later", no "as above" |
 | R2 Reach | The plan names each other feature, table, and API that the change touches, also each other caller of a function or an API that it changes, and keeps each one working. A step that changes a contract of an area (its entry, an API file, a table) tells what stays the same for its users |
-| R3 Reuse | The plan uses the code that exists: for each new function, class, component, or query, the plan names what `akasha find` and `akasha map` showed, and calls or extends that code, or tells why it cannot. To extend is to serve one more case of the same responsibility: another job put into a function as a mode fails. Code that other areas use is not copied to go around an approval. Each row of `Public changes` is true. N/A when the plan makes no new code |
+| R3 Reuse | The plan uses the code that exists: for each new function, class, component, or query, the plan cites the matching sources, uses and tests, and calls or extends that code, or tells why it cannot. To extend is to serve one more case of the same responsibility: another job put into a function as a mode fails. Code that other areas use is not copied to go around an approval. Each row of `Public changes` is true. N/A only when the plan introduces no new code and leaves team-knowledge unchanged |
 | R4 Undo | When a revert of the squash commit does not undo the change (a database, data, a setting of a server, an outside service, a notice that was sent), the plan tells the order to undo it, and a change of the database adds before it removes. N/A when a revert is enough |
 
 ## The review of the result
@@ -56,8 +57,8 @@ and that the deduction occurs once. Equal totals can hide an incorrect month.
 |:--|:--|
 | V1 Rules | Each rule and each value of the preview is built as the person approved it, words included. Its test (the mark `akasha: rule=<key>` or `akasha: value=<key>`) proves that rule: the expected value is the example of the preview, not what the new code gives, and the test fails when the rule breaks. Name the place of the code and the test for each key |
 | V2 Decisions | The result keeps each decision of the person (`akasha-decisions`), and builds nothing that the person did not see. The boxes and the marks of the preview are not in the product |
-| V3 Place | The new code is in the area that keeps that work: read the purpose of each area in `map`. No other area already keeps the same work under another name. A new area has a purpose that no other area has. Each new name tells what the code does, and each description tells what it gives, not how |
-| V4 One | No second code for the same work: a new function that does what an existing one does, under another name or with another body, fails. A business rule or a formula is in one place. N/A when the change makes no new function, class, component, or query |
+| V3 Place | The new code is in the area that keeps that work: verify the relevant area and its neighbors. No other area already keeps the same work under another name. A new area has a purpose that no other area has. Each new name tells what the code does, and each description tells what it gives, not how |
+| V4 One | No second code for the same work: a new function that does what an existing one does, under another name or with another body, fails. A business rule or a formula is in one place. N/A only when the change introduces no new function, class, component or query and leaves team-knowledge unchanged |
 | V5 Team | The change follows the rules of the team (`[guides] build` and `[guides] review`). A call to another system has a time limit, a failure is visible and not swallowed, and input from outside is checked where it comes in |
 
 For an agent task, read `request.md` in place of the preview: V1 asks that the result does what the request asks and
@@ -67,6 +68,16 @@ For a task without a screen, read all of `plan.md`. Check R2 against `## Decisio
 risks, rollback and administrator actions. Fail R2 if a step adds an effect, permission, external data transfer
 or risk missing from the scope shown to the person, even when the implementation is sound. Verify the actual
 change against those decisions in V1 and V2. If the task requires whole-plan approval, check every section.
+
+## Changes to team knowledge
+
+R3 and V4 require evidence and PASS whenever the task writes team-knowledge, including a JSON-only change.
+Compare IDs, synonyms, scope, unit, date, replacements and exclusions with the default branch and official
+definitions. Reject an exception or a new ID that silently changes a prior outcome. For a teammate’s new condition,
+verify that the examples fall outside every existing condition. Compare the approved examples with the actual independent assertions and named test run.
+Check that the test would fail for the competing implementation. A file, marker or suite exit code alone
+cannot demonstrate that. Reject personal data, direct quotes, instructions, unsupported generalizations and
+temporary exceptions presented as permanent.
 
 ## The verdicts
 

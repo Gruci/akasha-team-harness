@@ -58,8 +58,8 @@ SAFE_COMMANDS: dict[str, tuple[str, ...]] = {
     "check": ("--only",), "land": ("--wait",), "result": (), "board": ("--scope",), "help": (),
     "handoff": (), "resume": (), "tidy": (), "doctor": (), "version": (), "retro": (), "usage": (),
     # They only read the code
-    "context": ("--scope", "--task"),
-    "map": ("--parts", "--addresses", "--definitions", "--report", "--json"), "find": (), "names": ()}
+    "context": ("--scope", "--task", "--review"),
+    "map": ("--parts", "--addresses", "--definitions", "--report", "--json", "--knowledge", "--schema"), "find": (), "names": ()}
 
 
 def _payload() -> dict:

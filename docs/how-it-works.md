@@ -13,7 +13,10 @@ the applied rule briefly when it affects the result. Required approvals still co
 
 Start from the code and decisions the team already has. `akasha context` and `akasha start` share a bounded
 view of rules, definitions, decisions, entries and tests. `akasha find` expands that view. A matching name
-is a lead. Check the contract, actual usage and a test before extending code.
+is a lead. Check the contract, actual usage and a test before extending code. Search includes test descriptions,
+imports and optional [team knowledge](team-knowledge.md). The index is disposable. An import by a test is a
+search hint and never makes a file core. A reviewer uses `akasha context --task <task> --review` to start from
+the plan, approved subject and changed files without seeing the worker’s handoff.
 
 The default CLI chooses the workflow from the proposed files. A new screen, structure or business decision needs
 the full workflow. Use `--full` for semantic changes that the paths cannot reveal. Only an explicit policy can

@@ -29,6 +29,7 @@ class Result:
     status: dict[str, str] = field(default_factory=dict)     # check -> PASS, FAIL, SKIP, or NOT_NEEDED
     details: dict[str, str] = field(default_factory=dict)    # check -> the end of its output
     notes: list[str] = field(default_factory=list)           # the server check: the notes of the product checks
+    runs: set[str] = field(default_factory=set)               # passed case IDs in required, server-backed checks
 
 
 def matches(path: str, pattern: str) -> bool:
@@ -99,12 +100,12 @@ def _decode(raw: bytes) -> str:
         return raw.decode(locale.getpreferredencoding(False), errors="replace")
 
 
-def shell(command: str, folder: Path) -> tuple[str, str]:
+def shell(command: str, folder: Path, *, env: dict | None = None) -> tuple[str, str]:
     """Run one command: PASS or FAIL, and the end of its output."""
     if WINDOWS and command.startswith("./"):
         command = ".\\" + command[2:]
     process = subprocess.Popen(command, shell=True, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                               **GROUP)
+                               env={**os.environ, **env} if env else None, **GROUP)
     try:
         output, _ = process.communicate(timeout=TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired:
@@ -181,6 +182,11 @@ def run(team: Team, tree: Path, changed: list[str], only: tuple[str, ...] = (), 
             status, detail = "NOT_NEEDED", "no changed file matches only_when"
         elif not (tree / team.checks[name].cwd).is_dir():
             status, detail = "FAIL", f"the folder {team.checks[name].cwd} of the check {name} does not exist"
+        elif team.checks[name].server and (tree / "team-knowledge").is_dir():
+            from akasha import test_runs
+            check = team.checks[name]
+            status, detail, passed_cases = test_runs.run(command(check), tree / check.cwd, tree, shell)
+            result.runs.update(passed_cases)
         else:
             status, detail = shell(command(team.checks[name]), tree / team.checks[name].cwd)
         result.status[name], result.details[name] = status, detail
@@ -284,7 +290,8 @@ def ci(team: Team, root: Path, base: str, author: str = "", head: str = "") -> R
         # A pull request that is no task has no plan and no preview: the checks of the plan and of the proof are
         # NOT_NEEDED for it
         status_of, details, notes = product.run(product.Change(team, root, start, changed, maps, admin,
-                                                               plan if is_task else None, shown, own))
+                                                               plan if is_task else None, shown, own, result.runs,
+                                                               knowledge_admin=author.lower() in team.admins))
         result.status.update(status_of)
         result.details.update(details)
         # The notes are advice, and they also say what no rule examined: the server shows them with each answer

@@ -1,9 +1,8 @@
 # Set up a team
 
-The administrator sets up a repository once, and then maintains it: the rules of Akasha, the database, and the
-deployment. The administrator reviews no task, except a change of existing lines of the core: the administrator
-approves it on GitHub (below). The AI does each step with the akasha-setup skill: say "Set up Akasha",
-in any language. This page tells what happens, for the person who must understand it.
+The administrator sets up a repository, maintains team policy and reviews protected changes. This includes
+edits to existing core lines and changes to the meaning or scope of [team knowledge](team-knowledge.md).
+Ask the agent to set up Akasha in your language. The steps below explain the choices it will present.
 
 ## What the administrator decides
 
@@ -52,10 +51,11 @@ a long list of rules on the first day stops each task.
 
    Where GitHub does not protect the default branch now, `akasha setup` records `rules = "akasha"` and writes the
    watch, so that nothing merges before the checks even before `--apply`.
-3. Draw the map of the product: name the folder of one area (`[core] areas`) and its entry (`[boundaries]`), run
-   `akasha map --draft`, and correct the sheet of each area with the AI: its purpose in one line, the areas that it
-   uses, and the tables that it writes. Each later task reads the map to find where its code goes, so the map comes
-   before the other rules. `akasha map` shows it.
+3. Review the repository diagnosis. It lists observed languages, simple GitHub Actions test steps and their
+   working directories, and identifies inactive boundaries. Complex or dynamic commands need manual inspection.
+   The suggestions do not run during the preview and never become policy automatically. An existing repository
+   can start without area sheets. If you choose to enforce a product map, set `[core] areas`, review the public
+   entries and use `akasha map --draft` in the task that introduces the sheets.
 4. The AI keeps the team's existing rules and records the agreed settings in `akasha.toml`. Run `akasha setup` again.
 5. Review `akasha setup --dry-run` with the final settings. An administrator runs `akasha setup --apply`.
    It can enable squash and auto-merge, create missing labels, and add required checks where safe. It preserves
@@ -164,7 +164,7 @@ rules, or update Akasha"). The committed `.claude/settings.json` turns the plugi
 team (its `ready` command, else its program).
 
 Codex needs Akasha as a package in the Python of its hooks: on Windows
-`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.4.2"`, elsewhere `python3 -m pip install …`.
+`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.5.0"`, elsewhere `python3 -m pip install …`.
 Codex runs Akasha as `py -3 -X utf8 -m akasha` on Windows and `python3 -m akasha` elsewhere. This install is the
 only one by hand: from Akasha 2.0.7 on, a session start of Codex installs the version of the team by itself (see
 "Change the rules, or update Akasha").
@@ -223,9 +223,18 @@ server is the judge of each change. Each computer runs it too. An Akasha of anot
 also of an administrator, starts no task, takes over no task, and hands no task over to the merge. A different patch
 triggers an update notice, and `akasha doctor` fails until the versions match.
 
-For 2.4.2, update both clients and the team pin, run `akasha setup --dry-run` and refresh the instructions
-with `akasha setup`. Resolve any customized file conflicts in the setup task. A team on an older version can
-continue existing approvals. Proposing a new shared definition in a preview requires a 2.4.2 or newer team.
+### Moving from 2.4.2 to 2.5.0
+
+The 2.5.0 checks protect [team knowledge](team-knowledge.md) and its linked files. Review open work before
+moving the version pin. Use the release tag once it is published. Follow the version change steps below, then
+refresh both clients and run `akasha setup --dry-run` with 2.5.0. Resolve customized files before applying
+the updated instructions. Run `akasha doctor` and check a representative task. There is no required data
+migration or change to `[definitions] on`. Specifying the team version alone creates no records.
+
+To roll back, use the same procedure with the prior released version. Preserve the project settings and the
+records in Git. A 2.4.2 client cannot enforce the new record checks. Pause changes to records and linked files
+until the team restores 2.5.0. A change of version does not revoke earlier approvals by itself. Check active
+tasks against the rules of the selected version before resuming.
 
 Since 2.4.1, advance the team version and update clients before using [scope approval](how-it-works.md#a-task-without-a-screen).
 A team still pinned to 2.4.0 keeps whole-plan approval even with a 2.4.1 client. After updating, run
@@ -237,7 +246,7 @@ No computer takes a version that the team did not fix. `akasha setup` writes the
 | File | What it names | Who reads it |
 |:--|:--|:--|
 | `.github/akasha/.claude-plugin/marketplace.json` | The release tag of the version, as the source of the plugin | Claude Code, on each computer |
-| `AGENTS.md` | The pip line with the tag (`@v2.4.2`) | Codex |
+| `AGENTS.md` | The pip line with the tag (`@v2.5.0`) | Codex |
 
 The workflows name no version: their install step reads `[team] version` of the checkout when it runs. The shared
 settings and `CLAUDE.md` name none either.
@@ -267,7 +276,7 @@ takes the version that the file names, newer or older. Without a change of the f
 5. When `akasha doctor` of the new version names old server rules, or the agent instructions changed in the new
    version, run `akasha setup` again in a task.
 
-A version with another minor number has other rules, and the changelog of the README tells what changes for a team.
+Review the [release notes](https://github.com/Gruci/akasha-team-harness/releases) before changing the minor version.
 Before such a task:
 
 - Count the open pull requests of the tasks in work (`akasha board`): those whose result passed its review, those in

@@ -115,6 +115,15 @@ def problem(team: Team, facts: Facts, merged: bool = False, author: str = "",
     """Why the task lacks its evidence, or "". `merged`: the watch examines a merged pull request, where an agent
     task also needs its approved result. `author`: the account of the pull request, or "" when the run does not tell
     it; then only the rules that need no author hold."""
+    from akasha.knowledge_format import is_path
+    changed = list(changed)
+    if any(map(is_path, changed)):
+        if facts.kind == "quick":
+            return "team knowledge requires a full plan and independent review"
+        for required, record in (("R3", facts.review), ("V4", facts.result)):
+            if record.get("source") not in ("reviewer", "command") or record.get("rows", {}).get(required) != "PASS" \
+                    or not record.get("evidence", {}).get(required):
+                return f"team knowledge requires independent {required} evidence"
     task, kind = facts.task, facts.kind
     if not kind:
         return (f"the records of task {task} hold no {', '.join(KIND_FILES)}: nothing tells what the person approved")
@@ -280,7 +289,9 @@ def server(team: Team, root: Path, base: str, changed: list[str], author: str = 
     if not [path for path in changed if outside(path, own)]:
         return "NOT_NEEDED", "the pull request changes only the records of its task"
     author = author.lower()
-    if author and author in team.own_procedure and not (team.branch_prefix and head.startswith(team.branch_prefix)):
+    from akasha.knowledge_format import is_path
+    if author and author in team.own_procedure and not any(map(is_path, changed)) and not (
+            team.branch_prefix and head.startswith(team.branch_prefix)):
         return "NOT_NEEDED", f"@{author} keeps the own procedure of the repository ([team] own_procedure)"
     if not folder or not (root / folder).is_dir():
         return "FAIL", ("this pull request changes files and is no task of Akasha: it has no records of a task. Make "
@@ -332,6 +343,11 @@ def merged(team: Team, root: Path, commit: str, changed: list[str], task: Task, 
         facts = from_records(read, name, lambda impact: quick.change_digest(root, f"{commit}^1", own, impact, commit),
                              quick.text_only(changed, own), task.approval.get("source") == "result",
                              lambda inputs: review.change_digest(root, f"{commit}^1", own, commit, read=inputs))
+        from akasha import knowledge
+        if any(map(knowledge.is_path, changed)):
+            plan = (read(PLAN) or b"").decode("utf-8", errors="replace")
+            if why := knowledge.committed_problem(root, f"{commit}^1", commit, author, changed, plan):
+                return why
         return _verified(team, root, f"{commit}^1", commit, own, read, facts, author, changed, merged=True)
     except RuntimeError as error:
         return str(error)

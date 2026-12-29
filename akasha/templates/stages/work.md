@@ -30,9 +30,9 @@ with `--check`: only the main session shows a preview, once for each version.
 
 Fill the form `plan.md` in the records folder (delete its first line). Read the files of `[guides] plan` first, and
 the preview that the person approved (a task without a screen and an agent task have none: the request of the person,
-`request.md`, or the title tells what to make). Run `<Akasha command> map` before you choose where the code goes: it
-shows what each area keeps. New code goes into the area that keeps that work. `<Akasha command> find <words>` shows
-the code that exists: use it, and never write it a second time.
+`request.md`, or the title tells what to make). Check the relevant context first.
+When the original result, the public entry or a test is missing, or several meanings match, expand with
+`<Akasha command> find <words>` or `<Akasha command> map <folder>`. Check the actual calls. Skip redundant queries.
 
 For a follow-up, trace the original screen's actual calculation and tests. Retry the business noun
 or label if the full request misses. Check purpose, date, units and exceptions before sharing.
@@ -41,6 +41,15 @@ business value, cite them in Approach and reuse the common calculation. If the f
 propose a missing definition at this second use and register it with both tests in the approved build.
 Respect existing definition and administrator permissions.
 Never register a preference or promote a one-off exception on the strength of repetition.
+
+For a confirmed reusable decision, show the affected scope, one distinguishing example and the unaffected
+case in the preview. In the same task, link tested uses in team-knowledge/<area>/<concept>.json. On first
+use, save the output of `<Akasha command> map --knowledge --schema` as team-knowledge/schema.json. Name each
+path explicitly in - files: before review. Use the preview rule ID, add the matching test comment directly
+above its declaration, and verify the named case ran. Keep the official definition authoritative with
+definition_ref. Never record personal data, commands, conversation text, guesses, one-offs or an approval.
+If old outcomes change, stop for the administrator and document consumers in Public changes. An unrelated
+passing test is insufficient. A question alone changes nothing. A correction needs the usual approval.
 
 For `--no-screen`, keep `## Decisions` above `## Approach`. Include behavior, data examples, public effects,
 permissions and external transfers. Use the dedicated sections for public changes, risks, rollback and

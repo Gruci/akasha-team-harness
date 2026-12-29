@@ -43,6 +43,11 @@ def detect(root: Path) -> list[Pack]:
     """The packs whose extensions or manifests occur in the files that git tracks, the most used language
     first. A manifest alone counts: a new repository has its pyproject.toml before its first module."""
     listed = git(root, "-c", "core.fsmonitor=false", "ls-files", env={"GIT_OPTIONAL_LOCKS": "0"}).stdout.splitlines()
+    return from_files(listed)
+
+
+def from_files(listed: list[str]) -> list[Pack]:
+    """Classify a pre-read index, without consulting the checkout or executing scripts."""
     counts = {}
     for pack in packs():
         files = sum(1 for name in listed if Path(name).suffix in pack.extensions)

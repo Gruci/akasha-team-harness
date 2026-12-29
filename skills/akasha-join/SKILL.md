@@ -22,7 +22,8 @@ in their language and in simple words. The session start notice gives the Akasha
    - A check cannot run here: install what `[guides] join` names for it, for example npm or a Python package.
 3. Run `akasha doctor` again until each line is OK.
 4. Tell the person how to work, in three lines:
-   - Say what you want to make or change, in your own words.
+   - Ask questions or describe the result you want. Explain a question first, without starting a change.
+     The agent checks existing code and tests. No separate knowledge form is needed.
    - For a new decision, check the preview in the browser. For a small fix, check the diff when asked.
      Tell the AI in your own words what you approve or what should change. The team may preauthorize routine edits.
-   - The AI does the rest. It tells you when the change is merged, and when the deployment of the team put it live.
+   - Report a confirmed merge separately from deployment. Say when deployment is still unverified.

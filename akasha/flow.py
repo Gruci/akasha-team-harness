@@ -364,15 +364,19 @@ def _name_taken(root: Path, task: Task, branch: str, entries: list[board.Entry],
                                f"refs/heads/{task.branch}").returncode == 0
 
 
-def context(root: Path, task: Task, scope: list[str] | None = None) -> list[str]:
-    """Focus a fresh worker on its part or the next unfinished step of the reviewed plan."""
-    from akasha import reuse, steps
+def context(root: Path, task: Task, scope: list[str] | None = None, *, review: bool = False) -> list[str]:
+    """Keep reviewers isolated from all worker notes, including the error path."""
+    from akasha import context as output, steps
     tree = Path(task.workcopy)
-    notes = step_notes.handoff(task)
+    notes = [] if review else step_notes.handoff(task)
     try:
         changed = list(quick.changes(tree, quick.base(tree), own_records(task))) if task.base else []
         title = task.title
-        if not scope and task.notes and step_notes.now(task) == "build":
+        if review:
+            plan = steps.parse(_text(record(task, PLAN)))
+            planned = [p for step in plan for p in step.files + step.tests]
+            scope = list(dict.fromkeys([*(scope or ()), *changed, *planned, *task.scope]))
+        elif not scope and task.notes and step_notes.now(task) == "build":
             plan = steps.parse(_text(record(task, PLAN)))
             pending_step = next((step for step, done in steps.progress(plan, tree, changed) if not done), None)
             if pending_step:
@@ -380,12 +384,17 @@ def context(root: Path, task: Task, scope: list[str] | None = None) -> list[str]
                 title = pending_step.title or title
                 notes.append(f"Build {pending_step.id} · {title} · see plan.md for the approved scope and tests")
         scope = scope or list(dict.fromkeys(changed + task.scope))
-        handoff = task.stats.get("handoff") or {}
+        handoff = {} if review else task.stats.get("handoff") or {}
         if handoff.get("commit"):
             notes.insert(0, f"Handoff at {handoff['commit'][:10]} · {handoff['state']} · {len(changed)} changed files")
-        return reuse.limited(notes + codemap.start_lines(rules(root), tree, root, scope, title))
+        facts = codemap.start_lines(rules(root), tree, root, scope, title, collect=True, review=review)
+        if review:
+            source = PREVIEW if task.approval.get("preview_sha") else PLAN
+            facts.insert(0, output.ContextItem("review", f"Review · {records(task)}/{source} · "
+                                               f"compare {PLAN} with {len(changed)} changed files", 1))
+        return output.render([*output.handoff(notes), *facts])
     except (RuntimeError, OSError) as error:
-        return reuse.limited(notes + [f"Could not read the code map ({error}). Try akasha map."])
+        return output.render([*output.handoff(notes), f"Could not read the code map ({error}). Try akasha find."])
 
 
 def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
@@ -414,7 +423,12 @@ def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
     request = _request(root, team, owner, fast)
     estimate = None
     if automatic and not (request or fast or no_screen):
-        estimate = impact.assess(team, root, f"origin/{branch}" if online else "HEAD", scope=patterns)
+        start_at = f"origin/{branch}" if online else "HEAD"
+        # This is only an initial estimate. Checks on a real diff never take a graph from a local cache.
+        estimate_graph = None
+        if patterns and len(patterns) <= impact.MAX_FILES and not any(set("*?[") & set(p) for p in patterns):
+            estimate_graph = codemap.Map(root, team, root, commit=start_at).graph
+        estimate = impact.assess(team, root, start_at, scope=patterns, graph=estimate_graph)
         fast = not estimate.problems
     task = Task(id=new_id(title, name), title=title.strip(), scope=patterns, records_dir=team.records_dir,
                 stats={"uid": usage.new_uid()},
@@ -459,8 +473,11 @@ def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
         notes.append(f"admin only — the task plans {', '.join(locked[:3])}, which only an administrator changes. "
                      f"Plan without it, or ask an administrator: `akasha help {task.id} \"<what the task needs>\"`")
     # A quick task holds for each person: the core of an administrator is no quick change either
-    planned = core.planned(team, path, task.scope) if not (fast and estimate) and (
-        fast or not core.exempt(team, task.owner)) else {}
+    planned = {}
+    graph = estimate.graph if estimate else None
+    if task.scope and not (fast and estimate) and (fast or not core.exempt(team, task.owner)):
+        graph = graph or codemap.Map(path, team, root).graph
+        planned = core.planned(team, path, task.scope, graph=graph)
     if planned and fast:
         notes.append(f"not quick — {', '.join(f'{name} ({why})' for name, why in planned.items())}. Other areas use "
                      f"these files: run `akasha upgrade {task.id}` for a full task with a preview and a plan")
@@ -480,8 +497,7 @@ def start(root: Path, title: str, name: str = "", scope: tuple[str, ...] = (),
     task.session, task.active_at = approval.session(root, sure=True), time.time()     # the session that starts it
     save(root, task)
     try:                                              # what the repository has, before the AI plans new code
-        shown = codemap.start_lines(team, path, root, task.scope, task.title,
-                                    graph=estimate.graph if estimate else None)
+        shown = codemap.start_lines(team, path, root, task.scope, task.title, graph=graph)
         notes += shown
         task.stats["context"] = {"chars": len("\n".join(shown)), "candidates": sum(
             line.startswith(("registered —", "match —", "nearby —")) for line in shown)}
@@ -940,6 +956,8 @@ def self_review(root: Path, task_id: str, verdict: str) -> Task:
         raise ValueError("the team has a reviewer command ([review] command): run `akasha review <task>` without "
                          "--verdict. A review of the agent engine itself does not count here")
     task = load(root, task_id)
+    if verdict.upper() == "PASS" and review.knowledge_plan(task):
+        raise ValueError("team knowledge needs independent review with R3 and V4 evidence")
     if review.result_needed(task) and review.passed(task) and task.checks.get("commit") == work.head(
             Path(task.workcopy)) and not work.dirty(Path(task.workcopy)) and not refuted(task):
         # The plan passed and the checks passed on this work: the review is of the result
@@ -1009,7 +1027,8 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     result = checks.run(checks.ruled_anew(team, task.checks), tree, changed, only, brought=_brought(task, tree))
     advice: list[str] = []
     maps = codemap.Pair(tree, team, root, base)       # the code now and before: each check of the product reads them
-    admin = core.exempt(team, repo.me(root, kept=True))
+    author = repo.me(root, kept=True)
+    admin = core.exempt(team, author)
     plan = None if quick.is_quick(task) else _text(record(task, PLAN))
     page = record(task, PREVIEW)
     shown = _text(page) if task.kind == "full" and forms.written(page) else None
@@ -1026,7 +1045,8 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
             found = ("FAIL", f"Akasha could not compare the code: {error}", [])
         result.status[consistency.CHECK], result.details[consistency.CHECK], advice = found
     status, details, found_notes = product.run(product.Change(team, tree, base, changed, maps, admin, plan, shown,
-                                                              own_records(task)), only)
+                                                              own_records(task), result.runs,
+                                                              knowledge_admin=author in team.admins), only)
     result.status.update(status)
     result.details.update(details)
     advice += found_notes

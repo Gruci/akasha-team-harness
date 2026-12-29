@@ -129,7 +129,7 @@ def run_with_subject(root: Path, task_id: str) -> tuple[Task, str]:
         return task, subject
     rows = review.carry(task, review.answer_rows(answer), keep=False)
     found = {item: row["verdict"] for item, row in rows.items()}
-    why = review.answer_problem(review.items(task), rows) if verdict == "PASS" else ""
+    why = review.task_problem(task, rows) if verdict == "PASS" else ""
     plan = None if quick.is_quick(task) else record(task, "plan.md").read_text(encoding="utf-8", errors="replace")
     review.note(root, task, "CHANGES" if why else verdict, sha, "command", found, why, rows, plan,
                 None if quick.is_quick(task) else review.inputs(task))
