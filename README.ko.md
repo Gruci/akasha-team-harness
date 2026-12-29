@@ -4,19 +4,23 @@
 <img src="docs/readme/banner.svg" width="860" alt="Akasha · Claude Code와 Codex">
 </div>
 
-**Akasha는 현업과 개발자가 Claude Code나 Codex로 같은 제품을 만드는 오픈소스 협업 도구입니다.**
+### 함께 쌓는 업무 지식, 일관된 개발 기준
 
-코드를 몰라도 됩니다. 원하는 기능을 설명하고 브라우저에서 시안을 확인하세요. 승인하면 AI가 팀의 GitHub 저장소에 기능을 구현하고, 합의한 동작을 테스트로 남깁니다.
+**Akasha**는 현업과 개발자가 Claude Code나 Codex로 같은 GitHub 저장소에서 하나의 제품을 함께 만드는 오픈소스 팀 하네스입니다.
 
-<img src="docs/readme/team-flow.ko.svg" width="860" alt="현업은 기대하는 결과를 확인하고 개발자는 필수 검사를 정합니다. AI가 코드와 테스트에 남긴 기준을 다음 팀원이 찾아 씁니다.">
+<img src="docs/readme/team-flow.ko.svg" width="860" alt="재무팀이 Claude Code로 수수료 조정 규칙을 남깁니다. 영업팀은 Codex로 적용 범위와 예외를 확인하고 같은 규칙을 쓰는 보고서에 테스트를 추가합니다. 두 팀은 필수 검사와 변경 범위별 검토 기준을 공유합니다.">
 
-다른 팀원이 새 대화를 열어도 AI는 기존 코드와 테스트에서 업무 기준을 찾습니다. 여러 기능이 같은 기준을 쓰면 AI가 **업무 용어와 그 뜻, 예외, 관련 기능, 테스트**를 연결해 기록할 수 있습니다. 이렇게 팀의 온톨로지가 쌓입니다.
+**팀 온톨로지를 함께 만듭니다.** 재무팀이 수수료 규칙과 예외를 코드·테스트에 연결해 두면 영업팀도 이전 대화 없이 그 근거를 찾을 수 있습니다. 새 보고서에도 같은 기준이 맞으면 기존 코드를 재사용하고 [새 사용처와 테스트를 연결](docs/how-it-works.ko.md#다음-사람이-같은-기준을-쓰려면)할 수 있습니다.
+
+**최소한의 가드레일로 개발 기준을 맞춥니다.** 어떤 AI를 쓰든 팀이 정한 필수 검사를 실행합니다. [작은 수정](docs/workflow/task-types.md#a-quick-task)은 변경분 위주로 검토하고, 팀원이 [기존 공용 코드를 고치면](docs/workflow/checks.md#the-core) 병합 전에 관리자 승인을 받습니다.
 
 [처음 쓰는 법](docs/how-it-works.ko.md) · [설치](#시작하기) · [상세 문서](docs/README.md) · [v2.5.0](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.5.0)
 
 ## 시작하기
 
-Git, GitHub CLI, Python 3.11 이상과 Claude Code 또는 Codex를 준비하세요. 팀 저장소에 쓰기 권한이 있는 계정으로 `gh auth login`을 실행합니다. Windows에서는 `python3` 대신 `py -3`을 쓰세요.
+**직접 사용할 때는** Claude Code나 Codex에서 원하는 기능을 설명하고 시안을 승인합니다. Git, GitHub CLI, Python 3.11 이상이 필요합니다. 팀 저장소에 쓰기 권한이 있는 계정으로 `gh auth login`을 실행하세요. Windows에서는 `python3` 대신 `py -3`을 씁니다.
+
+**중계로 요청할 때는** 시안 단계 없이 병합 전에 완성된 결과를 승인합니다. 팀이 [중계 프로그램과 에이전트 계정](docs/admin.md#agent-accounts)을 별도로 운영해야 합니다.
 
 ### 관리자 설정
 

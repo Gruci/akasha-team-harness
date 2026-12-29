@@ -1,31 +1,120 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="200" viewBox="0 0 900 200" role="img" aria-labelledby="title desc">
-  <title id="title">How your team reuses a decision</title>
-  <desc id="desc">Business teams approve the preview and developers set checks. The AI writes code and tests so teammates can find and reuse the same rule.</desc>
-  <style>
-    text {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",Arial,sans-serif;font-size:18px;text-anchor:middle;fill:#e6edf3}
-    .role {fill:#ffbf7a;font-size:19px;font-weight:650}
-    .tool {fill:#c4b5fd}
-    .next {fill:#7ee787}
-  </style>
-  <rect width="900" height="200" rx="14" fill="#0d1117"/>
-  <g fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M247 56 H268 Q288 56 288 76 V80 Q288 100 308 100 H324 M247 144 H268 Q288 144 288 124 V120 Q288 100 308 100"/>
-    <path d="M315 92 L324 100 L315 108 M590 100 H651 M642 92 L651 100 L642 108"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="396" viewBox="0 0 1040 396" role="img" aria-labelledby="title desc">
+  <title id="title">One team ontology, shared guardrails</title>
+  <desc id="desc">Finance links a commission rule to its scope, exceptions, code and tests. Sales checks whether it fits a new report and can link a new test. Both teams use the same checks and review policy.</desc>
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="33%" r="63%">
+      <stop stop-color="#221e39"/><stop offset=".69" stop-color="#101421"/><stop offset="1" stop-color="#0d1117"/>
+    </radialGradient>
+    <linearGradient id="rule" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#493779"/><stop offset="1" stop-color="#302656"/>
+    </linearGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1" fill="#989bc9" opacity=".13"/>
+    </pattern>
+    <style>
+      text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:18px;fill:#e6edf3}
+      .title{font-size:23px;font-weight:700;letter-spacing:-.35px}
+      .statement{font-size:20px;font-weight:550}
+      .tool{fill:#b6bece;font-size:17px}
+      .key{fill:#c6b5fc;font-size:17px;font-weight:700;letter-spacing:1.7px}
+      .rule{fill:#faf8ff;font-size:21px;font-weight:650}
+      .label{font-size:16px;font-weight:600}
+      .amber{fill:#ffbd7a}.blue{fill:#82ccff}.mint{fill:#73dfb7}
+      .draw{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2}
+      .node{fill:#1a1e30;stroke:#514b72;stroke-width:1.2}
+      @media (prefers-reduced-motion:reduce){.signal{display:none}}
+    </style>
+  </defs>
+  <rect x=".5" y=".5" width="1039" height="395" rx="18" fill="url(#halo)" stroke="#2b3140"/>
+  <rect x="2" y="2" width="1036" height="312" rx="17" fill="url(#grid)"/>
+
+  <!-- Two teams can use different agents in the same repository. -->
+  <g transform="translate(34 67)">
+    <rect width="48" height="48" rx="14" fill="#30251f" stroke="#73492c"/>
+    <g class="draw" stroke="#ffb56b">
+      <rect x="12" y="14" width="24" height="23" rx="4"/><path d="M18 11v6m12-6v6M12 22h24m-19 6h4m-4 4h4m5-2 2 2 4-5"/>
+    </g>
+    <text x="63" y="21" class="title amber">Finance</text>
+    <text x="63" y="45" class="tool">Claude Code</text>
+    <text y="82" class="statement">After March closes,</text>
+    <text y="110" class="statement">record cancellations</text>
+    <text y="138" class="statement">in April.</text>
   </g>
-  <g fill="#1b1c20" stroke="#735134">
-    <rect x="18" y="18" width="228" height="76" rx="10"/>
-    <rect x="18" y="106" width="228" height="76" rx="10"/>
+  <g transform="translate(812 67)">
+    <rect width="48" height="48" rx="14" fill="#132939" stroke="#285779"/>
+    <path d="M12 11v25h25M19 29v-5m7 5V13m7 16V18" class="draw" stroke="#79caff"/>
+    <text x="63" y="21" class="title blue">Sales</text>
+    <text x="63" y="45" class="tool">Codex</text>
+    <text y="82" class="statement">Does this apply to</text>
+    <text y="110" class="statement">our new report?</text>
   </g>
-  <rect x="334" y="35" width="256" height="130" rx="12" fill="#211d35" stroke="#7254aa"/>
-  <rect x="661" y="35" width="221" height="130" rx="12" fill="#112b23" stroke="#367657"/>
-  <text x="132" y="49" class="role">Business team</text>
-  <text x="132" y="76">Approves the preview</text>
-  <text x="132" y="137" class="role">Developers</text>
-  <text x="132" y="164">Set required checks</text>
-  <text x="462" y="78" class="role tool">Claude Code · Codex</text>
-  <text x="462" y="109">Builds the feature and</text>
-  <text x="462" y="134">tests the agreed rules</text>
-  <text x="772" y="78" class="role next">Next teammate</text>
-  <text x="772" y="109">Finds and reuses the</text>
-  <text x="772" y="134">rules that still apply</text>
+
+  <!-- A business concept links scope and exceptions to implementation and evidence. -->
+  <g text-anchor="middle">
+    <text x="520" y="36" class="key">TEAM ONTOLOGY</text>
+    <path d="M418 100C418 122 471 106 471 130M622 100C622 122 569 106 569 130M418 214C418 192 471 208 471 184M622 214C622 192 569 208 569 184" class="draw" stroke="#8b74bd"/>
+    <g class="node">
+      <rect x="341" y="58" width="154" height="42" rx="21"/><rect x="545" y="58" width="154" height="42" rx="21"/>
+      <rect x="341" y="214" width="154" height="42" rx="21"/><rect x="545" y="214" width="154" height="42" rx="21"/>
+    </g>
+    <g class="draw" stroke="#b9a5ff">
+      <circle cx="368" cy="79" r="8"/><circle cx="368" cy="79" r="3"/>
+      <path d="M567 72v14m0-7c11 0 11-5 11-7m-11 7c11 0 11 5 11 7"/>
+      <path d="m365 229-6 6 6 6m9-12 6 6-6 6m-3-14-4 16"/>
+      <circle cx="573" cy="235" r="9"/><path d="m569 235 3 3 5-6"/>
+    </g>
+    <text x="431" y="85">Scope</text><text x="635" y="85">Exceptions</text>
+    <text x="431" y="241">Code</text><text x="635" y="241">Tests</text>
+    <rect x="385" y="130" width="270" height="54" rx="12" fill="url(#rule)" stroke="#bca0ff" stroke-width="1.5"/>
+    <text x="520" y="164" class="rule">Commission rule</text>
+  </g>
+
+  <!-- Direction is visible even when motion is disabled. -->
+  <g class="draw">
+    <path d="M252 157H385m-10-6 9 6-9 6" stroke="#eaa569"/>
+    <circle cx="252" cy="157" r="4.5" fill="#17191e" stroke="#ffb56b"/>
+    <path d="M655 157H788m-10-6 9 6-9 6" stroke="#77c6ff"/>
+    <path d="M130 218V270Q130 292 152 292H394Q418 292 418 268V256m-6 10 6-9 6 9" stroke="#c79056"/>
+    <circle cx="130" cy="218" r="4.5" fill="#141926" stroke="#ffbd7a"/>
+    <path d="M910 218V270Q910 292 888 292H646Q622 292 622 268V256m-6 10 6-9 6 9" stroke="#64cbac"/>
+    <circle cx="910" cy="218" r="4.5" fill="#141926" stroke="#64cbac"/>
+  </g>
+  <g text-anchor="middle" font-weight="600">
+    <text x="317" y="141" class="label amber">Record</text>
+    <text x="723" y="141" class="label blue">Look up</text>
+    <text x="271" y="279" class="label amber">Link the code and its uses</text>
+    <text x="769" y="279" class="label mint">Reuse the rule and add a test</text>
+  </g>
+  <g aria-hidden="true">
+    <circle class="signal" r="4" opacity="0" fill="#ffe0ab">
+      <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.02;0.17;1" path="M252 157H385"/>
+      <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.02;0.038;0.152;0.17;1"/>
+    </circle>
+    <circle class="signal" r="4" opacity="0" fill="#ffe0ab">
+      <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.115;0.35;1" path="M130 218V270Q130 292 152 292H394Q418 292 418 268V256"/>
+      <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.115;0.133;0.332;0.35;1"/>
+    </circle>
+    <circle class="signal" r="4" opacity="0" fill="#c6e8ff">
+      <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.36;0.51;1" path="M655 157H788"/>
+      <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.36;0.378;0.492;0.51;1"/>
+    </circle>
+    <circle class="signal" r="4" opacity="0" fill="#a1ffdb">
+      <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.62;0.93;1" path="M910 218V270Q910 292 888 292H646Q622 292 622 268V256"/>
+      <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.62;0.638;0.912;0.93;1"/>
+    </circle>
+  </g>
+
+  <!-- The same policy applies to both teams. -->
+  <path d="M1 317H1039V378Q1039 395 1022 395H18Q1 395 1 378Z" fill="#0c1e22"/>
+  <path d="M1 317H1039M269 338V374" stroke="#29514e"/>
+  <g transform="translate(31 340)" class="draw" stroke="#75e5c0">
+    <path d="M14 1 27 6v9c0 7-6 13-13 16C7 28 1 22 1 15V6Z"/><path d="m8 15 4 4 8-9"/>
+  </g>
+  <text x="74" y="362" class="mint" font-weight="650">Essential guardrails</text>
+  <g class="draw" stroke="#73dfb7">
+    <path d="m304 356 5 5 10-12M513 356l5 5 10-12M754 356l5 5 10-12"/>
+  </g>
+  <text x="329" y="362">Required checks</text>
+  <text x="538" y="362">Review by scope</text>
+  <text x="779" y="362">Approval for core edits</text>
 </svg>

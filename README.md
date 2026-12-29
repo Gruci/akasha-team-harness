@@ -4,19 +4,23 @@
 <img src="docs/readme/banner.svg" width="860" alt="Akasha · Claude Code and Codex">
 </div>
 
-**Akasha is an open-source tool for business teams and developers building features together on GitHub with Claude Code or Codex.**
+### Shared business knowledge, consistent development standards
 
-You can contribute without writing code. Describe a feature and check the preview in your browser. Once you approve it, the AI builds the feature and writes tests for the behavior you agreed on.
+**Akasha** is an open-source development harness that lets business teams and developers build one product in the same GitHub repository using Claude Code or Codex.
 
-<img src="docs/readme/team-flow.svg" width="860" alt="Business teams confirm the expected behavior. Developers set required checks. The AI writes code and tests that the next teammate can reuse.">
+<img src="docs/readme/team-flow.svg" width="860" alt="Finance records a commission rule with Claude Code. Sales checks its scope and exceptions in Codex and adds a test if the rule applies to a new report. Both teams follow the same checks and review policy.">
 
-In a new conversation, either tool can find those rules in the code and tests. When several features share a rule, the AI can link **business terms, definitions, exceptions, features and tests**. These connections form your team’s ontology.
+**Build a team ontology together.** When Finance links a commission rule and its exceptions to code and tests, Sales can find the evidence without the original conversation. If the rule fits, Sales can reuse the code and [link the new report and its test](docs/how-it-works.md#use-a-decision-again).
+
+**Keep development consistent with minimal guardrails.** Both tools run your team’s required checks. Reviews of [small edits](docs/workflow/task-types.md#a-quick-task) focus on what changed. A teammate’s [edits to existing shared code](docs/workflow/checks.md#the-core) need administrator approval before merge.
 
 [How it works](docs/how-it-works.md) · [Install](#get-started) · [All guides](docs/README.md) · [v2.5.0](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.5.0)
 
 ## Get started
 
-Install Git, the GitHub CLI, Python 3.11 or later and either Claude Code or Codex. Run `gh auth login` with an account that has write access to your team’s repository. On Windows, use `py -3` instead of `python3`.
+**In Claude Code or Codex**, describe a feature and approve its preview. To work directly in the repository, install Git, the GitHub CLI and Python 3.11 or later. Run `gh auth login` with an account that has write access. On Windows, use `py -3` instead of `python3`.
+
+**Through a relay**, you skip the preview and approve the finished result before it merges. Your team must provide the [relay and agent account](docs/admin.md#agent-accounts).
 
 ### Set up a repository
 

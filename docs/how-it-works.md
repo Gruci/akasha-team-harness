@@ -12,16 +12,16 @@ Describe what you need in chat.
 
 Review the preview and ask for corrections. When it looks right, say **“Go ahead with this preview.”**
 
-The AI builds and tests the agreed behavior. Akasha merges the change once the required checks and reviews pass.
+The AI builds and tests what you approved. Recording [team knowledge](team-knowledge.md#store-one-concept) is optional. The agent judges which rules are reusable and can link their scope and exceptions to code and tests.
 
 ## Use a decision again
 
-Teammates can look up a rule in a new conversation.
+For new or updated records, Akasha verifies that each linked test ran and passed in a required check. After the merge, try asking in a new conversation.
 
-> Find where we use [business term]. Show me the code and tests that cover its exceptions.
+> Does the existing rule for [business term] apply to [new feature]? Check its scope and exceptions against the code and tests.
 
-The AI reuses rules where they apply. It asks you about open decisions that affect the result.
+Akasha looks for matching names, aliases and linked files. Different wording can miss a rule. If that happens, point the agent to the existing screen or file.
 
-The AI can link terms, conditions, exceptions, features and tests as you build. These links form your **team ontology**. No separate glossary is required.
+If the rule fits, ask the agent to reuse the code and add a test for the new feature. An administrator must handle [changes to a rule’s outcome or scope](team-knowledge.md#change-an-existing-record).
 
 [Installation](../README.md#get-started) · [Team knowledge](team-knowledge.md#store-one-concept) · [Technical guides](README.md)
