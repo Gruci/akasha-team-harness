@@ -98,7 +98,7 @@ person with write access. Nobody reviews a task, except a change of the structur
 (`[core]`), the sheet of an area, and a contract. An administrator approves it on GitHub. The administrators keep the
 rules: Akasha, the map, and the risky parts. They are no reviewers and no answerers of the other tasks. A teammate
 approves the preview of their own request; the person who asked an agent account approves its result before the merge
-(see "An agent task" in [how it works](how-it-works.md)).
+(see [An agent task](workflow/task-types.md#an-agent-task)).
 
 | Key | Value |
 |:--|:--|
@@ -132,7 +132,7 @@ table name in the text of SQL, or another language: put such files into `paths`.
 ## `[quick]`
 
 Akasha can start a quick task for a small local edit. A concrete list of files helps it estimate the impact.
-See [how the diff is classified](how-it-works.md#a-quick-task). These settings serve different purposes.
+See [how the diff is classified](workflow/task-types.md#a-quick-task). These settings serve different purposes.
 
 | Key | Effect |
 |:--|:--|
@@ -156,12 +156,12 @@ changes. A change confined to documentation for people needs just the approval o
 ## `[preview]`
 
 Each preview of a full task specifies the change: its rules, and the source, formula, value now, and check of each
-value from data that it shows (see "The preview specifies the change" in [how it works](how-it-works.md)). This
+value from data that it shows (see [The preview specifies the change](workflow/approvals.md#the-preview-specifies-the-change)). This
 section makes Akasha sure that a change of data shows its values: the AI cannot forget to mark them.
 
 | Key | Value |
 |:--|:--|
-| `screens` | File patterns of the files that make a screen, for example `["frontend/**", "templates/**", "**/*.css"]`. An administrator can start a task whose scope holds none of them with `akasha start --no-screen`: the administrator approves the scope of the reviewed plan, and the check `screen` fails when its change touches a screen file (see "A task without a screen" in [how it works](how-it-works.md)). Name each kind of file that a screen shows: a file that this list misses can change without a preview. Without it, each task of a person has a preview |
+| `screens` | File patterns of the files that make a screen, for example `["frontend/**", "templates/**", "**/*.css"]`. An administrator can start a task whose scope holds none of them with `akasha start --no-screen`: the administrator approves the scope of the reviewed plan, and the check `screen` fails when its change touches a screen file (see [A task without a screen](workflow/task-types.md#a-task-without-a-screen)). Name each kind of file that a screen shows: a file that this list misses can change without a preview. Without it, each task of a person has a preview |
 | `data` | File patterns of files that make data that people see, for example `["src/queries/**", "src/reports/**"]`. A task that plans one must mark one value or more in its preview, `akasha check` fails the check `data` when the change touches one and the preview defines no value, and a quick task never changes one. How a teammate reads the data for a preview (a copy of the database, a read-only account, an API) goes into a file of `[guides] preview` and `[guides] join` |
 | `check` | A command of the team that examines a preview, for example the words of the screen. `akasha preview` runs it once in the work copy of the task, with the path of `preview.html` as its last argument, before the person sees the preview. When it fails, Akasha does not show the preview, and gives the output of the command to the AI. Use it for a check that is needed once for each preview: a check at the end of each turn of the agent runs many times for nothing. A quick task has no such check |
 | `open` | A command of the team that opens a preview for the person, in place of the default browser: for example the command of the agent app that opens a file in a tab of its own. `akasha preview` runs it in the work copy of the task, with the path of `preview.html` as its last argument, and it has 30 seconds. When it fails, the default browser opens the preview. Akasha opens each version of a preview once, and only here: the agent engine opens it nowhere else. An Akasha before 2.0.1 does not know this key, and opens the default browser |

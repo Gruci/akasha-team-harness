@@ -1,12 +1,20 @@
-# Akasha documents
+# Akasha guides
 
-| Document | Read it when |
-|:--|:--|
-| [How it works](how-it-works.md) | You want to know the steps of a task, what Akasha stops, and where it keeps its data |
-| [Set up a team](admin.md) | You are the administrator and set up a repository, or change its rules |
-| [Team config](team-config.md) | You write or change `akasha.toml` |
-| [Team knowledge](team-knowledge.md) | You want to preserve a reusable decision, connect a test or export reviewed records |
-| [Commands](commands.md) | You want to know each command of Akasha. The agent engine runs them; people do not have to |
+Start with [How Akasha works](how-it-works.md) · [한국어 사용법](how-it-works.ko.md)
 
-The procedures that the agent engine follows are in [`skills/`](../skills), and the AI that checks the plans is in
-[`agents/`](../agents).
+## Getting started
+
+- [Set up a repository](../README.md#set-up-a-repository) or [join a team](../README.md#join-a-team)
+- [Connect business rules to code and tests](team-knowledge.md)
+- [Manage team settings and upgrades](admin.md) · [Configuration](team-config.md) · [Commands](commands.md)
+
+## Workflow reference
+
+- [What does the requester approve?](workflow/approvals.md)
+- [When does a small edit, delegated task or backend change follow a different process?](workflow/task-types.md)
+- [What does the independent reviewer check?](workflow/reviews.md)
+- [What can block a change?](workflow/checks.md)
+- [How do parallel tasks merge?](workflow/merging.md)
+- [Where can I find task records, progress and usage?](workflow/records.md)
+
+[Agent instructions](../skills) · [Reviewer instructions](../agents)

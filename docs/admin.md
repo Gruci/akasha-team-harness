@@ -173,7 +173,7 @@ only one by hand: from Akasha 2.0.7 on, a session start of Codex installs the ve
 
 An agent account is a GitHub account that a program, the relay, runs: for example an operations agent that diagnoses
 a failed job and fixes it when a person asks. Its tasks have no preview, and the person approves the result before the
-merge (see "An agent task" in [how it works](how-it-works.md)).
+merge (see [An agent task](workflow/task-types.md#an-agent-task)).
 
 1. Make a GitHub account for the agent, invite it to this repository only, and give the relay its key. A change of the
    agent then shows under its own name, and a removal from the collaborators stops it.
@@ -193,7 +193,7 @@ merge (see "An agent task" in [how it works](how-it-works.md)).
 review rounds of the plans of the last merged tasks of the team, and the actions that Akasha stopped on the computer
 that runs it. It also shows what those tasks used, as an estimate at the list prices of the API: each phase on
 average, the three tasks that used most, the part of the main session, what one repair of each kind costs, and the
-rounds of the reviews of the result (see "The usage of a task" in [how it works](how-it-works.md)).
+rounds of the reviews of the result (see [The usage of a task](workflow/records.md#the-usage-of-a-task)).
 One line tells the time from the first approval of the person to the merge, as a median for each kind of task and
 each version of Akasha that landed it, so that a version that made the tasks slower shows. It counts a task only
 when one version started and landed it, as the kind that it has now; it names how many tasks it left out and why, and
@@ -236,7 +236,7 @@ records in Git. A 2.4.2 client cannot enforce the new record checks. Pause chang
 until the team restores 2.5.0. A change of version does not revoke earlier approvals by itself. Check active
 tasks against the rules of the selected version before resuming.
 
-Since 2.4.1, advance the team version and update clients before using [scope approval](how-it-works.md#a-task-without-a-screen).
+Since 2.4.1, advance the team version and update clients before using [scope approval](workflow/task-types.md#a-task-without-a-screen).
 A team still pinned to 2.4.0 keeps whole-plan approval even with a 2.4.1 client. After updating, run
 `akasha setup` with the team version to refresh the agent instructions, including the commands for parallel approvals.
 

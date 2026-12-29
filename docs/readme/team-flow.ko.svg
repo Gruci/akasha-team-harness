@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="200" viewBox="0 0 900 200" role="img" aria-labelledby="title desc">
+  <title id="title">업무 기준이 다음 기능으로 이어지는 과정</title>
+  <desc id="desc">현업과 개발자가 정한 기준을 AI가 코드와 테스트에 반영합니다. 다른 팀원도 같은 기준을 찾아 쓸 수 있습니다.</desc>
+  <style>
+    text {font-family:"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;font-size:18px;text-anchor:middle;fill:#e6edf3}
+    .role {fill:#ffbf7a;font-size:19px;font-weight:650}
+    .tool {fill:#c4b5fd}
+    .next {fill:#7ee787}
+  </style>
+  <rect width="900" height="200" rx="14" fill="#0d1117"/>
+  <g fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M247 56 H268 Q288 56 288 76 V80 Q288 100 308 100 H324 M247 144 H268 Q288 144 288 124 V120 Q288 100 308 100"/>
+    <path d="M315 92 L324 100 L315 108 M590 100 H651 M642 92 L651 100 L642 108"/>
+  </g>
+  <g fill="#1b1c20" stroke="#735134">
+    <rect x="18" y="18" width="228" height="76" rx="10"/>
+    <rect x="18" y="106" width="228" height="76" rx="10"/>
+  </g>
+  <rect x="334" y="35" width="256" height="130" rx="12" fill="#211d35" stroke="#7254aa"/>
+  <rect x="661" y="35" width="221" height="130" rx="12" fill="#112b23" stroke="#367657"/>
+  <text x="132" y="49" class="role">현업 담당자</text>
+  <text x="132" y="76">시안과 예외 확인</text>
+  <text x="132" y="137" class="role">개발자</text>
+  <text x="132" y="164">필수 검사 설정</text>
+  <text x="462" y="78" class="role tool">Claude Code · Codex</text>
+  <text x="462" y="109">기능을 만들고</text>
+  <text x="462" y="134">업무 기준을 테스트로 기록</text>
+  <text x="772" y="78" class="role next">다음 팀원</text>
+  <text x="772" y="109">기존 기준을 찾아</text>
+  <text x="772" y="134">새 기능에 재사용</text>
+</svg>

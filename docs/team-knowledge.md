@@ -88,7 +88,7 @@ before committing. Detection cannot identify every form of personal information.
 ## Change an existing record
 
 A knowledge file or its linked implementation, consumer or test requires the full workflow. An administrator
-can use the [no-screen workflow](how-it-works.md#a-task-without-a-screen) when appropriate.
+can use the [no-screen workflow](workflow/task-types.md#a-task-without-a-screen) when appropriate.
 The quick and routine allowlists do not authorize these changes. Changes to the records themselves also
 require an Akasha task for accounts listed in `[team] own_procedure`. That list grants no administrator
 rights over team knowledge.
