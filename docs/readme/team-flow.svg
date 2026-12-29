@@ -1,120 +1,117 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="396" viewBox="0 0 1040 396" role="img" aria-labelledby="title desc">
-  <title id="title">One team ontology, shared guardrails</title>
-  <desc id="desc">Finance links a commission rule to its scope, exceptions, code and tests. Sales checks whether it fits a new report and can link a new test. Both teams use the same checks and review policy.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">Akasha · Team harness for Claude Code and Codex</title>
+  <desc id="desc">An evolving graph connects business rules, implementation and tests above the checks shared by every teammate.</desc>
   <defs>
-    <radialGradient id="halo" cx="50%" cy="33%" r="63%">
-      <stop stop-color="#221e39"/><stop offset=".69" stop-color="#101421"/><stop offset="1" stop-color="#0d1117"/>
-    </radialGradient>
-    <linearGradient id="rule" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#493779"/><stop offset="1" stop-color="#302656"/>
+    <path id="letter-a" d="M0 64C0 42 14 26 34 26c11 0 18 5 23 12V28h19v72H57V90c-4.9 7.4-13.5 12-23.6 12C14.1 102 0 86.2 0 64Zm19.4 0c0 12.5 7.8 21.4 19.1 21.4S58 76.5 58 64 49.7 42.6 38.5 42.6 19.4 51.6 19.4 64Z"/>
+    <linearGradient id="paper" x2=".85" y2=".45">
+      <stop stop-color="#fafaf9"/><stop offset="1" stop-color="#f1f2f7"/>
     </linearGradient>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <circle cx="10" cy="10" r="1" fill="#989bc9" opacity=".13"/>
+    <linearGradient id="porcelain" x1=".35" y1=".15" x2=".45" y2=".95">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#f6f5ff"/>
+    </linearGradient>
+    <linearGradient id="violet" x1=".7" y1="0" x2=".4" y2="1">
+      <stop stop-color="#9388ff"/><stop offset=".9" stop-color="#6955ed"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#c4c2d9"/><stop offset=".055" stop-color="#e2e1f0"/>
+      <stop offset=".45" stop-color="#e9e9f8"/><stop offset=".498" stop-color="#d1cfe2"/>
+      <stop offset=".55" stop-color="#b4b2d0"/><stop offset=".94" stop-color="#c8c6e0"/>
+      <stop offset="1" stop-color="#dddcf3"/>
+    </linearGradient>
+    <pattern id="etch" width="4" height="4" patternTransform="rotate(22)" patternUnits="userSpaceOnUse">
+      <path d="M1 0v4" stroke="#32304c" stroke-width=".85"/>
     </pattern>
+    <pattern id="grid" width="48" height="20" patternUnits="userSpaceOnUse">
+      <path d="m0 0 48 20M48 0 0 20" stroke="#c6c5d6" stroke-width="1" fill="none"/>
+    </pattern>
+    <path id="sheet" d="M-203-9-20-85Q0-93 20-85L203-9Q224 0 203 9L20 85Q0 93-20 85L-203 9Q-224 0-203-9Z"/>
+    <path id="side" d="M-213.5 0Q-213.5 4.5-203 9L-20 85Q0 93 20 85L203 9Q213.5 4.5 213.5 0V12Q213.5 16.5 203 21L20 97Q0 105-20 97L-203 21Q-213.5 16.5-213.5 12Z"/>
+    <g id="slab" stroke="#28273c" stroke-width="2.1">
+      <use xlink:href="#side" fill="url(#edge)"/>
+      <use xlink:href="#side" fill="url(#etch)" opacity=".47" stroke="none"/>
+      <use xlink:href="#sheet" fill="url(#porcelain)"/>
+    </g>
+    <g id="terminal" stroke="#29283e" stroke-width="1.9">
+      <path d="M-12.5-6v6a12.5 5.7 0 0 0 25 0v-6Z" fill="#bbb8df"/>
+      <ellipse cy="-6" rx="12.5" ry="5.7" fill="white"/>
+    </g>
+    <g id="junction" stroke="#29283e" stroke-width="2">
+      <path d="M-19-10V0a19 8.6 0 0 0 38 0v-10Z" fill="#4c3abd"/>
+      <ellipse cy="-10" rx="19" ry="8.6" fill="#7866ff"/>
+      <ellipse cy="-10" rx="6.4" ry="2.9" fill="white" stroke="none"/>
+    </g>
+    <path id="input" d="M-122 3-58-24 0 0 57-24 122 3"/>
+    <path id="through" d="M-122 3-24 43Q0 53 24 43L122 3"/>
+    <path id="output" d="M-58-24-16-41Q0-48 16-41L57-24M0 0V48"/>
+    <path id="merge" d="M-14 33 0 39 20 22"/>
+    <filter id="soft" x="-.3" y="-.6" width="1.6" height="2.2" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
     <style>
-      text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:18px;fill:#e6edf3}
-      .title{font-size:23px;font-weight:700;letter-spacing:-.35px}
-      .statement{font-size:20px;font-weight:550}
-      .tool{fill:#b6bece;font-size:17px}
-      .key{fill:#c6b5fc;font-size:17px;font-weight:700;letter-spacing:1.7px}
-      .rule{fill:#faf8ff;font-size:21px;font-weight:650}
-      .label{font-size:16px;font-weight:600}
-      .amber{fill:#ffbd7a}.blue{fill:#82ccff}.mint{fill:#73dfb7}
-      .draw{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2}
-      .node{fill:#1a1e30;stroke:#514b72;stroke-width:1.2}
-      @media (prefers-reduced-motion:reduce){.signal{display:none}}
+      .caption{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:27px;font-weight:500;letter-spacing:-.55px;fill:#383844}
+      .ko{font-family:"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;font-weight:500;letter-spacing:-.8px}
+      .join{fill:none;stroke-linejoin:round;stroke-linecap:round}
+      .trace{stroke:#5644d4;stroke-width:3.5}
+      @media (prefers-reduced-motion:reduce){.motion{display:none}}
     </style>
   </defs>
-  <rect x=".5" y=".5" width="1039" height="395" rx="18" fill="url(#halo)" stroke="#2b3140"/>
-  <rect x="2" y="2" width="1036" height="312" rx="17" fill="url(#grid)"/>
-
-  <!-- Two teams can use different agents in the same repository. -->
-  <g transform="translate(34 67)">
-    <rect width="48" height="48" rx="14" fill="#30251f" stroke="#73492c"/>
-    <g class="draw" stroke="#ffb56b">
-      <rect x="12" y="14" width="24" height="23" rx="4"/><path d="M18 11v6m12-6v6M12 22h24m-19 6h4m-4 4h4m5-2 2 2 4-5"/>
+  <rect width="1200" height="420" rx="16" fill="url(#paper)"/>
+  <!-- Custom wordmark. The same contours render on GitHub and in local viewers. -->
+  <g transform="translate(70 131) scale(1.12)" fill="#14141c" fill-rule="evenodd">
+    <path d="M0 100 38 0h22l38 100H77L69 78H28l-8 22Zm34-39h29L48.5 20Z"/>
+    <path d="M103 100V0h19v58l28-30h23l-29 31 31 41h-23l-21-29-9 9v20Z"/>
+    <use xlink:href="#letter-a" x="172"/>
+    <path d="M256 78h18c1.4 6.9 7 10.2 15.6 10.2 8.1 0 12.4-2.5 12.4-7.2 0-4.2-3-6.1-12.5-8l-8.9-1.8C265 68.1 258 61.5 258 49c0-13.7 12-23 30.1-23 18.9 0 30.1 8.4 31.7 23.4h-18.2c-.9-6.3-5.5-9.6-13.6-9.6-7.3 0-11.8 2.6-11.8 7.2 0 3.8 3.3 6.1 12.5 8l9.2 1.8C314 60 321 66.2 321 78.7c0 14.8-11.8 23.3-31.6 23.3C269.7 102 257.2 93.3 256 78Z"/>
+    <path d="M330 100V0h19v38c5-7.6 12.6-12 23.1-12 16.1 0 26.9 10.7 26.9 30.3V100h-19V59.8c0-11.1-5.1-16.8-14.4-16.8-10 0-16.6 7.1-16.6 19.1V100Z"/>
+    <use xlink:href="#letter-a" x="407"/>
+  </g>
+  <text x="73" y="300" class="caption">Team harness for Claude Code and Codex</text>
+  <g transform="translate(896 131)">
+    <!-- Construction lines align the three views of the same change. -->
+    <g class="join" stroke="#c9c9d7" stroke-width="1">
+      <path d="M-256-19 268 199M-256 194 268-25M-266 121 94 271M268 120-94 271M0-112V272"/>
+      <path d="M-200 0V161M200 0V161" stroke="#76748f" stroke-dasharray="4 6" stroke-width="1.5"/>
     </g>
-    <text x="63" y="21" class="title amber">Finance</text>
-    <text x="63" y="45" class="tool">Claude Code</text>
-    <text y="82" class="statement">After March closes,</text>
-    <text y="110" class="statement">record cancellations</text>
-    <text y="138" class="statement">in April.</text>
-  </g>
-  <g transform="translate(812 67)">
-    <rect width="48" height="48" rx="14" fill="#132939" stroke="#285779"/>
-    <path d="M12 11v25h25M19 29v-5m7 5V13m7 16V18" class="draw" stroke="#79caff"/>
-    <text x="63" y="21" class="title blue">Sales</text>
-    <text x="63" y="45" class="tool">Codex</text>
-    <text y="82" class="statement">Does this apply to</text>
-    <text y="110" class="statement">our new report?</text>
-  </g>
-
-  <!-- A business concept links scope and exceptions to implementation and evidence. -->
-  <g text-anchor="middle">
-    <text x="520" y="36" class="key">TEAM ONTOLOGY</text>
-    <path d="M418 100C418 122 471 106 471 130M622 100C622 122 569 106 569 130M418 214C418 192 471 208 471 184M622 214C622 192 569 208 569 184" class="draw" stroke="#8b74bd"/>
-    <g class="node">
-      <rect x="341" y="58" width="154" height="42" rx="21"/><rect x="545" y="58" width="154" height="42" rx="21"/>
-      <rect x="341" y="214" width="154" height="42" rx="21"/><rect x="545" y="214" width="154" height="42" rx="21"/>
+    <!-- Common checks under the implementation. -->
+    <g transform="translate(0 156)">
+      <use xlink:href="#sheet" y="28" fill="#35305d" opacity=".16" filter="url(#soft)"/>
+      <use xlink:href="#side" fill="#4937c7" stroke="#252440" stroke-width="2"/>
+      <use xlink:href="#side" fill="url(#etch)" opacity=".7"/>
+      <use xlink:href="#sheet" fill="url(#violet)" stroke="#292644" stroke-width="2.1"/>
+      <g class="join" stroke="#fff" stroke-width="3.5">
+        <use xlink:href="#merge" x="-106" y="-18"/>
+        <use xlink:href="#merge" x="-53" y="4"/>
+        <use xlink:href="#merge" y="26"/>
+        <path opacity=".78" stroke-width="2" d="M60 38 145 3M72 43 157 8M84 48 169 13"/>
+      </g>
+      <use xlink:href="#sheet" y="-47" fill="#201364" opacity=".22" filter="url(#soft)"/>
     </g>
-    <g class="draw" stroke="#b9a5ff">
-      <circle cx="368" cy="79" r="8"/><circle cx="368" cy="79" r="3"/>
-      <path d="M567 72v14m0-7c11 0 11-5 11-7m-11 7c11 0 11 5 11 7"/>
-      <path d="m365 229-6 6 6 6m9-12 6 6-6 6m-3-14-4 16"/>
-      <circle cx="573" cy="235" r="9"/><path d="m569 235 3 3 5-6"/>
+    <!-- Code and its test. -->
+    <g transform="translate(0 78)">
+      <use xlink:href="#slab"/>
+      <g class="join" stroke="#353247" stroke-width="3">
+        <path d="m-157 9 72 30m-48-34 17 7m11 5 43 18m-48-33 20 8m12 5 43 18"/>
+        <path d="m-70 46 18 7m17 7L0 75m-50-35 42 17" stroke="#7257ec"/>
+        <path transform="translate(92 36) rotate(-22.5)" d="M-16-9-30 0-16 9M16-9 30 0 16 9M6-13-6 13" stroke-width="4.5"/>
+      </g>
+      <use xlink:href="#sheet" y="-50" fill="#2b215a" opacity=".14" filter="url(#soft)"/>
     </g>
-    <text x="431" y="85">Scope</text><text x="635" y="85">Exceptions</text>
-    <text x="431" y="241">Code</text><text x="635" y="241">Tests</text>
-    <rect x="385" y="130" width="270" height="54" rx="12" fill="url(#rule)" stroke="#bca0ff" stroke-width="1.5"/>
-    <text x="520" y="164" class="rule">Commission rule</text>
+    <!-- The graph connects decisions to their uses and evidence. -->
+    <use xlink:href="#slab"/>
+    <use xlink:href="#sheet" fill="url(#grid)" opacity=".43"/>
+    <g class="join trace">
+      <use xlink:href="#input"/><use xlink:href="#through"/><use xlink:href="#output"/>
+    </g>
+    <g class="motion" fill="#fff" stroke="#5644d4" stroke-width="2">
+      <circle r="4.7"><animateMotion dur="5s" repeatCount="indefinite" calcMode="linear" keyTimes="0;.65;1" keyPoints="0;1;1"><mpath xlink:href="#input"/></animateMotion></circle>
+      <circle r="4.7"><animateMotion dur="5s" repeatCount="indefinite" calcMode="linear" keyTimes="0;.22;.93;1" keyPoints="0;0;1;1"><mpath xlink:href="#through"/></animateMotion></circle>
+    </g>
+    <use xlink:href="#terminal" x="-122" y="3"/>
+    <use xlink:href="#terminal" x="-58" y="-24"/>
+    <use xlink:href="#terminal" y="-44"/>
+    <use xlink:href="#terminal" x="57" y="-24"/>
+    <use xlink:href="#terminal" x="122" y="3"/>
+    <use xlink:href="#terminal" y="48"/>
+    <use xlink:href="#junction"/>
   </g>
-
-  <!-- Direction is visible even when motion is disabled. -->
-  <g class="draw">
-    <path d="M252 157H385m-10-6 9 6-9 6" stroke="#eaa569"/>
-    <circle cx="252" cy="157" r="4.5" fill="#17191e" stroke="#ffb56b"/>
-    <path d="M655 157H788m-10-6 9 6-9 6" stroke="#77c6ff"/>
-    <path d="M130 218V270Q130 292 152 292H394Q418 292 418 268V256m-6 10 6-9 6 9" stroke="#c79056"/>
-    <circle cx="130" cy="218" r="4.5" fill="#141926" stroke="#ffbd7a"/>
-    <path d="M910 218V270Q910 292 888 292H646Q622 292 622 268V256m-6 10 6-9 6 9" stroke="#64cbac"/>
-    <circle cx="910" cy="218" r="4.5" fill="#141926" stroke="#64cbac"/>
-  </g>
-  <g text-anchor="middle" font-weight="600">
-    <text x="317" y="141" class="label amber">Record</text>
-    <text x="723" y="141" class="label blue">Look up</text>
-    <text x="271" y="279" class="label amber">Link the code and its uses</text>
-    <text x="769" y="279" class="label mint">Reuse the rule and add a test</text>
-  </g>
-  <g aria-hidden="true">
-    <circle class="signal" r="4" opacity="0" fill="#ffe0ab">
-      <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.02;0.17;1" path="M252 157H385"/>
-      <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.02;0.038;0.152;0.17;1"/>
-    </circle>
-    <circle class="signal" r="4" opacity="0" fill="#ffe0ab">
-      <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.115;0.35;1" path="M130 218V270Q130 292 152 292H394Q418 292 418 268V256"/>
-      <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.115;0.133;0.332;0.35;1"/>
-    </circle>
-    <circle class="signal" r="4" opacity="0" fill="#c6e8ff">
-      <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.36;0.51;1" path="M655 157H788"/>
-      <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.36;0.378;0.492;0.51;1"/>
-    </circle>
-    <circle class="signal" r="4" opacity="0" fill="#a1ffdb">
-      <animateMotion dur="9s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.62;0.93;1" path="M910 218V270Q910 292 888 292H646Q622 292 622 268V256"/>
-      <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.62;0.638;0.912;0.93;1"/>
-    </circle>
-  </g>
-
-  <!-- The same policy applies to both teams. -->
-  <path d="M1 317H1039V378Q1039 395 1022 395H18Q1 395 1 378Z" fill="#0c1e22"/>
-  <path d="M1 317H1039M269 338V374" stroke="#29514e"/>
-  <g transform="translate(31 340)" class="draw" stroke="#75e5c0">
-    <path d="M14 1 27 6v9c0 7-6 13-13 16C7 28 1 22 1 15V6Z"/><path d="m8 15 4 4 8-9"/>
-  </g>
-  <text x="74" y="362" class="mint" font-weight="650">Essential guardrails</text>
-  <g class="draw" stroke="#73dfb7">
-    <path d="m304 356 5 5 10-12M513 356l5 5 10-12M754 356l5 5 10-12"/>
-  </g>
-  <text x="329" y="362">Required checks</text>
-  <text x="538" y="362">Review by scope</text>
-  <text x="779" y="362">Approval for core edits</text>
 </svg>
