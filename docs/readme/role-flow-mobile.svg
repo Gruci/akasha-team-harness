@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="644" height="891" viewBox="0 0 644 891" role="img" aria-labelledby="title desc" lang="en">
+  <title id="title">How one feature informs the next</title>
+  <desc id="desc">The admin sets checks and approval rules. A user requests a feature and the agent looks up existing rules. Direct users approve a preview before implementation. With a relay, users approve the tested result instead. Edits to existing shared code also need admin approval. After checks pass, a recorded rule merges with its code and tests. A later task can reuse the rule and link a new use and test.</desc>
+  <style>
+    text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;fill:#1b1a29;letter-spacing:-.45px}
+    .stroke,.wire{fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .wire{stroke:#6957e6;stroke-width:2.8}
+    .dashed{stroke-dasharray:6 8}
+    .role{font-size:28px;font-weight:700}
+    .label{font-size:24px;font-weight:500}
+    .action{font-size:27px;font-weight:650}
+    .minor{font-size:22px;fill:#514e68}
+    .accent{fill:#513bc6}
+    .conditional{fill:#483998}
+    @media (prefers-reduced-motion:reduce){.signal{display:none}}
+  </style>
+  <defs>
+    <linearGradient id="paper" x2=".8" y2=".5">
+      <stop stop-color="#fbfbfa"/><stop offset="1" stop-color="#f4f5f9"/>
+    </linearGradient>
+    <linearGradient id="tint" x1="0" y1="0" x2=".95" y2=".35">
+      <stop stop-color="#f0eeff"/><stop offset="1" stop-color="#eae9fa"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".15" x2=".8" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#f2f0ff"/>
+    </linearGradient>
+    <linearGradient id="ink" x1=".2" x2=".8" y2="1">
+      <stop stop-color="#8d80ff"/><stop offset="1" stop-color="#5c46e0"/>
+    </linearGradient>
+    <pattern id="hatch" width="4" height="4" patternTransform="rotate(26)" patternUnits="userSpaceOnUse">
+      <path d="M1 0v4" stroke="#353149" stroke-width=".85"/>
+    </pattern>
+    <g id="key" stroke="#302d45" stroke-width="2.1" stroke-linejoin="round">
+      <rect x="-29" y="-25" width="58" height="56" rx="16" fill="#cccbe1"/>
+      <rect x="-29" y="-25" width="58" height="56" rx="16" fill="url(#hatch)" opacity=".5"/>
+      <rect x="-29" y="-30" width="58" height="55" rx="16" fill="url(#glass)"/>
+    </g>
+    <g id="user">
+      <use xlink:href="#key"/>
+      <g class="stroke" stroke="#25223e" stroke-width="2.9">
+        <circle cy="-9" r="7.5"/>
+        <path d="M-14 12c1-12.5 27-12.5 28 0"/>
+      </g>
+    </g>
+    <g id="agent">
+      <use xlink:href="#key"/>
+      <rect x="-29" y="-30" width="58" height="55" rx="16" fill="url(#ink)" stroke="#302d45" stroke-width="2.1"/>
+      <path d="m-15-12 10 10-10 10M1 8h14" stroke="#fff" stroke-width="3.6" class="stroke"/>
+    </g>
+    <g id="admin">
+      <use xlink:href="#key"/>
+      <g class="stroke" stroke="#25223e" stroke-width="2.8">
+        <path d="M-15-10h5m8 0h17M-15 5H2m8 0h5"/>
+        <circle cx="-6" cy="-10" r="4"/><circle cx="6" cy="5" r="4"/>
+      </g>
+    </g>
+    <g id="dot" stroke="#5440ce" stroke-width="3">
+      <circle r="7.5" fill="#fff"/>
+    </g>
+    <circle id="pin" r="7" fill="#5440ce"/>
+    <path id="arrow" d="M-14-7 0 0-14 7Z" fill="#624dec" stroke="#624dec" stroke-width="1.4" stroke-linejoin="round"/>
+    <path id="down" d="m-6-3 6 6 6-6" class="stroke" stroke="#6853ea" stroke-width="3"/>
+    <g id="merge" class="stroke" stroke="#5c46de" stroke-width="3.5">
+      <path d="M-9-12v24m0-20C-9 5 11-4 11 9"/>
+      <circle cx="-9" cy="-14" r="4.7" fill="white"/>
+      <circle cx="-9" cy="15" r="4.7" fill="white"/>
+      <circle cx="11" cy="12" r="4.7" fill="white"/>
+    </g>
+    <g id="concept" stroke="#282641" stroke-width="2">
+      <path d="M-16-3v7a16 7.6 0 0 0 32 0v-7Z" fill="#4b3ab4"/>
+      <ellipse cy="-3" rx="16" ry="7.6" fill="url(#ink)"/>
+      <ellipse cy="-3" rx="5" ry="2.45" fill="white" stroke="none"/>
+    </g>
+    <g id="node" stroke="#2c2a49" stroke-width="1.9">
+      <path d="M-11-3v6a11 5.5 0 0 0 22 0v-6Z" fill="#c3c0e5"/>
+      <ellipse cy="-3" rx="11" ry="5.5" fill="white"/>
+    </g>
+    <g id="addition" class="stroke" stroke="#5743d2" stroke-width="2.7">
+      <circle r="13" fill="#fff"/><path d="M-5.4 0H5.4M0-5.4V5.4"/>
+    </g>
+  </defs>
+  <rect width="644" height="891" rx="18" fill="url(#paper)"/>
+  <path d="M0 636h644v237q0 18-18 18H18q-18 0-18-18Z" fill="url(#tint)"/>
+  <!-- The three participants. Time runs down the page. -->
+    <use xlink:href="#user" transform="translate(83 54)"/>
+    <text x="83" y="122" class="role" text-anchor="middle">User</text>
+    <use xlink:href="#agent" transform="translate(322 54)"/>
+    <text x="322" y="122" class="role" text-anchor="middle">AI agent</text>
+    <use xlink:href="#admin" transform="translate(561 54)"/>
+    <text x="561" y="122" class="role" text-anchor="middle">Admin</text>
+  <path d="M83 143V541M561 143V541" stroke="#c4c3d6" stroke-width="2.5" fill="none"/>
+  <path d="M322 143V409M322 456v109" class="wire"/>
+    <text x="202.5" y="165" class="label" text-anchor="middle">Request a</text>
+    <text x="202.5" y="195" class="label" text-anchor="middle">feature</text>
+    <path d="M83 211H294" class="wire"/>
+    <use xlink:href="#dot" transform="translate(83 211)"/>
+    <use xlink:href="#arrow" transform="translate(308 211)"/>
+    <text x="441.5" y="165" class="label" text-anchor="middle">Set checks</text>
+    <text x="441.5" y="195" class="label" text-anchor="middle">and approvals</text>
+    <path d="M561 211H350" class="wire"/>
+    <use xlink:href="#dot" transform="translate(561 211)"/>
+    <use xlink:href="#arrow" transform="translate(336 211) rotate(180)"/>
+    <use xlink:href="#pin" transform="translate(322 211)"/>
+    <text x="202.5" y="255" class="label" text-anchor="middle">Find rules and</text>
+    <text x="202.5" y="285" class="label" text-anchor="middle">show a preview</text>
+    <path d="M322 301H111" class="wire"/>
+    <use xlink:href="#dot" transform="translate(322 301)"/>
+    <use xlink:href="#arrow" transform="translate(97 301) rotate(180)"/>
+    <use xlink:href="#pin" transform="translate(83 301)"/>
+    <text x="202.5" y="345" class="label" text-anchor="middle">Direct use</text>
+    <text x="202.5" y="375" class="label" text-anchor="middle">Approve preview</text>
+    <path d="M83 391H294" class="wire"/>
+    <use xlink:href="#dot" transform="translate(83 391)"/>
+    <use xlink:href="#arrow" transform="translate(308 391)"/>
+    <use xlink:href="#pin" transform="translate(322 391)"/>
+    <use xlink:href="#down" transform="translate(322 250)"/>
+    <use xlink:href="#down" transform="translate(83 341)"/>
+    <use xlink:href="#down" transform="translate(322 410)"/>
+    <text x="322" y="445" class="action" text-anchor="middle">Build, test and review</text>
+  <!-- A relay skips the preview. The user approves the result before merge. -->
+    <text x="202.5" y="495" class="label conditional" text-anchor="middle">Via relay</text>
+    <text x="202.5" y="525" class="label conditional" text-anchor="middle">Approve result</text>
+    <path d="M83 541H294" class="wire dashed"/>
+    <use xlink:href="#dot" transform="translate(83 541)"/>
+    <use xlink:href="#arrow" transform="translate(308 541)"/>
+  <!-- Edits to existing shared code need a separate admin approval. -->
+    <text x="441.5" y="495" class="label conditional" text-anchor="middle">Approve edits</text>
+    <text x="441.5" y="525" class="label conditional" text-anchor="middle">to shared code</text>
+    <path d="M561 541H350" class="wire dashed"/>
+    <use xlink:href="#dot" transform="translate(561 541)"/>
+    <use xlink:href="#arrow" transform="translate(336 541) rotate(180)"/>
+    <use xlink:href="#pin" transform="translate(322 541)"/>
+    <use xlink:href="#down" transform="translate(322 562)"/>
+    <use xlink:href="#merge" transform="translate(150 597)"/>
+    <text x="339" y="606" class="action accent" text-anchor="middle">Merge after checks pass</text>
+  <path d="M322 618v23" class="wire"/>
+    <use xlink:href="#arrow" transform="translate(322 653) rotate(90)"/>
+  <!-- A merged rule can return to the next request with another use and test. -->
+  <g transform="translate(76 689)">
+    <path id="reuse" d="M0 0H-19Q-51 0-51-32V-448Q-51-478-21-478H-19" class="wire"/>
+  </g>
+    <use xlink:href="#arrow" transform="translate(69 211)"/>
+  <path d="m18 460 7-8 7 8" class="wire"/>
+  <circle class="signal" cx="76" cy="689" r="5.5" stroke="#fff" stroke-width="2" fill="#5641dc">
+    <animateMotion dur="7s" repeatCount="indefinite" calcMode="linear" keyTimes="0;.24;.92;1" keyPoints="0;0;1;1">
+      <mpath xlink:href="#reuse"/>
+    </animateMotion>
+  </circle>
+    <text x="94" y="699" class="role" text-anchor="start">Team ontology</text>
+    <text x="606" y="698" class="minor" text-anchor="end">Reuse on the next task</text>
+  <path d="M64 730H584" stroke="#cdc8eb" stroke-width="1.5"/>
+    <text x="157" y="800" class="action" text-anchor="middle">Business rule</text>
+    <text x="157" y="834" class="minor" text-anchor="middle">Scope and exceptions</text>
+  <g class="wire">
+    <path d="M299 809h10c26 0 17-36 50-36h12"/>
+    <path d="M299 809h10c26 0 17 36 50 36h12" class="dashed"/>
+  </g>
+    <use xlink:href="#concept" transform="translate(292 809)"/>
+    <use xlink:href="#node" transform="translate(369 773)"/>
+    <use xlink:href="#addition" transform="translate(369 845)"/>
+    <text x="397" y="781" class="label" text-anchor="start">Code and tests</text>
+    <text x="397" y="853" class="label accent" text-anchor="start">New use and test</text>
+</svg>

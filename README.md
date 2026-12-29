@@ -4,10 +4,17 @@
 
 **English** · [한국어](README.ko.md)
 
-**Akasha** is an open-source harness that helps domain experts and developers build features around the same business rules. Describe a feature in Claude Code or Codex and approve the preview. The agent writes and tests the code in your GitHub repository.
+**Akasha** is an open-source harness that helps domain experts and developers build features around the same business rules. Describe a feature in Claude Code or Codex. The agent looks for existing rules, writes the code and runs tests in your GitHub repository.
 
-- **Shared team ontology** — Link a rule and its exceptions to code and tests in Claude Code. A teammate can find and reuse that rule in Codex without the original chat.
-- **Minimal guardrails** — Both tools run the same required checks. Small edits get a focused review. Teammates need administrator approval to merge changes to existing shared code.
+- **Shared team ontology** — Link a rule and its exceptions to code and tests in Claude Code. A teammate using Codex can check where the rule applies and link the next feature and its tests to it.
+- **Minimal guardrails** — Both tools run the same required checks. An admin approves edits to existing shared code and handles changes to a rule’s outcome or scope.
+
+<picture>
+  <source media="(max-width: 680px)" srcset="docs/readme/role-flow-mobile.svg">
+  <img src="docs/readme/role-flow.svg" width="100%" alt="A user requests a feature and approves the preview. The agent builds and tests it. An admin sets checks and approves edits to existing shared code. Once the checks pass and the rule merges, later tasks can link new code and tests to it.">
+</picture>
+
+In a direct session, you approve the **preview before implementation**. With a separate relay and agent account, you skip the preview and approve the **result before merge**.
 
 ## Get started
 
@@ -47,8 +54,6 @@ claude plugin install akasha@akasha
 For **Codex**, run the installation command in your team’s `AGENTS.md`, then verify the installation with `python3 -m akasha doctor`.
 
 Start a new chat in the repository and request your first feature. Git stores previews and task records, so leave out personal data and secrets.
-
-If your team runs a separate relay and agent account, you skip the preview and approve the finished result.
 
 ---
 

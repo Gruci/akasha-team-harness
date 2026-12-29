@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="754" viewBox="0 0 1200 754" role="img" aria-labelledby="title desc" lang="ko">
+  <title id="title">한 기능이 팀의 다음 작업으로 이어지는 과정</title>
+  <desc id="desc">관리자는 필수 검사와 승인 범위를 정합니다. 사용자의 요청을 받은 에이전트가 기존 업무 규칙을 찾습니다. 직접 사용하면 시안 승인 후 구현과 테스트를 진행합니다. 중계로 맡기면 시안 없이 결과를 승인합니다. 기존 공용 코드를 고치면 관리자 승인도 받습니다. 기록한 규칙과 코드, 테스트는 검사 통과 후 함께 병합됩니다. 다음 작업에서 해당 규칙을 찾아 새 사용처와 테스트를 연결할 수 있습니다.</desc>
+  <style>
+    text{font-family:"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;fill:#1b1a29;letter-spacing:-.75px}
+    .stroke,.wire{fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .wire{stroke:#6957e6;stroke-width:2.8}
+    .dashed{stroke-dasharray:6 8}
+    .role{font-size:31px;font-weight:700}
+    .label{font-size:25px;font-weight:500}
+    .action{font-size:27px;font-weight:650}
+    .minor{font-size:23px;fill:#514e68}
+    .accent{fill:#513bc6}
+    .conditional{fill:#483998}
+    @media (prefers-reduced-motion:reduce){.signal{display:none}}
+  </style>
+  <defs>
+    <linearGradient id="paper" x2=".8" y2=".5">
+      <stop stop-color="#fbfbfa"/><stop offset="1" stop-color="#f4f5f9"/>
+    </linearGradient>
+    <linearGradient id="tint" x1="0" y1="0" x2=".95" y2=".35">
+      <stop stop-color="#f0eeff"/><stop offset="1" stop-color="#eae9fa"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".15" x2=".8" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#f2f0ff"/>
+    </linearGradient>
+    <linearGradient id="ink" x1=".2" x2=".8" y2="1">
+      <stop stop-color="#8d80ff"/><stop offset="1" stop-color="#5c46e0"/>
+    </linearGradient>
+    <pattern id="hatch" width="4" height="4" patternTransform="rotate(26)" patternUnits="userSpaceOnUse">
+      <path d="M1 0v4" stroke="#353149" stroke-width=".85"/>
+    </pattern>
+    <g id="key" stroke="#302d45" stroke-width="2.1" stroke-linejoin="round">
+      <rect x="-29" y="-25" width="58" height="56" rx="16" fill="#cccbe1"/>
+      <rect x="-29" y="-25" width="58" height="56" rx="16" fill="url(#hatch)" opacity=".5"/>
+      <rect x="-29" y="-30" width="58" height="55" rx="16" fill="url(#glass)"/>
+    </g>
+    <g id="user">
+      <use xlink:href="#key"/>
+      <g class="stroke" stroke="#25223e" stroke-width="2.9">
+        <circle cy="-9" r="7.5"/>
+        <path d="M-14 12c1-12.5 27-12.5 28 0"/>
+      </g>
+    </g>
+    <g id="agent">
+      <use xlink:href="#key"/>
+      <rect x="-29" y="-30" width="58" height="55" rx="16" fill="url(#ink)" stroke="#302d45" stroke-width="2.1"/>
+      <path d="m-15-12 10 10-10 10M1 8h14" stroke="#fff" stroke-width="3.6" class="stroke"/>
+    </g>
+    <g id="admin">
+      <use xlink:href="#key"/>
+      <g class="stroke" stroke="#25223e" stroke-width="2.8">
+        <path d="M-15-10h5m8 0h17M-15 5H2m8 0h5"/>
+        <circle cx="-6" cy="-10" r="4"/><circle cx="6" cy="5" r="4"/>
+      </g>
+    </g>
+    <g id="dot" stroke="#5440ce" stroke-width="3">
+      <circle r="7.5" fill="#fff"/>
+    </g>
+    <circle id="pin" r="7" fill="#5440ce"/>
+    <path id="arrow" d="M-14-7 0 0-14 7Z" fill="#624dec" stroke="#624dec" stroke-width="1.4" stroke-linejoin="round"/>
+    <path id="down" d="m-6-3 6 6 6-6" class="stroke" stroke="#6853ea" stroke-width="3"/>
+    <g id="merge" class="stroke" stroke="#5c46de" stroke-width="3.5">
+      <path d="M-9-12v24m0-20C-9 5 11-4 11 9"/>
+      <circle cx="-9" cy="-14" r="4.7" fill="white"/>
+      <circle cx="-9" cy="15" r="4.7" fill="white"/>
+      <circle cx="11" cy="12" r="4.7" fill="white"/>
+    </g>
+    <g id="concept" stroke="#282641" stroke-width="2">
+      <path d="M-16-3v7a16 7.6 0 0 0 32 0v-7Z" fill="#4b3ab4"/>
+      <ellipse cy="-3" rx="16" ry="7.6" fill="url(#ink)"/>
+      <ellipse cy="-3" rx="5" ry="2.45" fill="white" stroke="none"/>
+    </g>
+    <g id="node" stroke="#2c2a49" stroke-width="1.9">
+      <path d="M-11-3v6a11 5.5 0 0 0 22 0v-6Z" fill="#c3c0e5"/>
+      <ellipse cy="-3" rx="11" ry="5.5" fill="white"/>
+    </g>
+    <g id="addition" class="stroke" stroke="#5743d2" stroke-width="2.7">
+      <circle r="13" fill="#fff"/><path d="M-5.4 0H5.4M0-5.4V5.4"/>
+    </g>
+  </defs>
+  <rect width="1200" height="754" rx="18" fill="url(#paper)"/>
+  <path d="M0 592h1200v144q0 18-18 18H18q-18 0-18-18Z" fill="url(#tint)"/>
+  <!-- The three participants. Time runs down the page. -->
+    <use xlink:href="#user" transform="translate(180 60)"/>
+    <text x="180" y="131" class="role" text-anchor="middle">사용자</text>
+    <use xlink:href="#agent" transform="translate(600 60)"/>
+    <text x="600" y="131" class="role" text-anchor="middle">에이전트</text>
+    <use xlink:href="#admin" transform="translate(1020 60)"/>
+    <text x="1020" y="131" class="role" text-anchor="middle">관리자</text>
+  <path d="M180 152V497M1020 152V497" stroke="#c4c3d6" stroke-width="2.5" fill="none"/>
+  <path d="M600 152V375M600 421v98" class="wire"/>
+    <text x="390" y="186" class="label" text-anchor="middle">기능 요청</text>
+    <path d="M180 201H572" class="wire"/>
+    <use xlink:href="#dot" transform="translate(180 201)"/>
+    <use xlink:href="#arrow" transform="translate(586 201)"/>
+    <text x="810" y="186" class="label" text-anchor="middle">필수 검사와 승인 범위 설정</text>
+    <path d="M1020 201H628" class="wire"/>
+    <use xlink:href="#dot" transform="translate(1020 201)"/>
+    <use xlink:href="#arrow" transform="translate(614 201) rotate(180)"/>
+    <use xlink:href="#pin" transform="translate(600 201)"/>
+    <text x="390" y="261" class="label" text-anchor="middle">기존 규칙을 찾아 시안 제시</text>
+    <path d="M600 276H208" class="wire"/>
+    <use xlink:href="#dot" transform="translate(600 276)"/>
+    <use xlink:href="#arrow" transform="translate(194 276) rotate(180)"/>
+    <use xlink:href="#pin" transform="translate(180 276)"/>
+    <text x="390" y="336" class="label" text-anchor="middle">직접 사용 시 시안 승인</text>
+    <path d="M180 351H572" class="wire"/>
+    <use xlink:href="#dot" transform="translate(180 351)"/>
+    <use xlink:href="#arrow" transform="translate(586 351)"/>
+    <use xlink:href="#pin" transform="translate(600 351)"/>
+    <use xlink:href="#down" transform="translate(600 235)"/>
+    <use xlink:href="#down" transform="translate(180 308)"/>
+    <use xlink:href="#down" transform="translate(600 372)"/>
+    <text x="600" y="407" class="action" text-anchor="middle">구현 · 테스트 · 검토</text>
+  <!-- A relay skips the preview. The user approves the result before merge. -->
+    <text x="390" y="482" class="label conditional" text-anchor="middle">중계 시 완성된 결과 승인</text>
+    <path d="M180 497H572" class="wire dashed"/>
+    <use xlink:href="#dot" transform="translate(180 497)"/>
+    <use xlink:href="#arrow" transform="translate(586 497)"/>
+  <!-- Edits to existing shared code need a separate admin approval. -->
+    <text x="810" y="482" class="label conditional" text-anchor="middle">기존 공용 코드 수정 시 승인</text>
+    <path d="M1020 497H628" class="wire dashed"/>
+    <use xlink:href="#dot" transform="translate(1020 497)"/>
+    <use xlink:href="#arrow" transform="translate(614 497) rotate(180)"/>
+    <use xlink:href="#pin" transform="translate(600 497)"/>
+    <use xlink:href="#down" transform="translate(600 519)"/>
+    <use xlink:href="#merge" transform="translate(451 553)"/>
+    <text x="617" y="561" class="action accent" text-anchor="middle">필수 검사 통과 후 병합</text>
+  <path d="M600 575v27" class="wire"/>
+    <use xlink:href="#arrow" transform="translate(600 612) rotate(90)"/>
+  <!-- A merged rule can return to the next request with another use and test. -->
+  <g transform="translate(94 673)">
+    <path id="reuse" d="M0 0H-7Q-47 0-47-40V-432Q-47-472-7-472H55" class="wire"/>
+  </g>
+    <use xlink:href="#arrow" transform="translate(165 201)"/>
+  <path d="m39 389 8-9 8 9" class="wire"/>
+  <circle class="signal" cx="94" cy="673" r="5.5" stroke="#fff" stroke-width="2" fill="#5641dc">
+    <animateMotion dur="7s" repeatCount="indefinite" calcMode="linear" keyTimes="0;.24;.92;1" keyPoints="0;0;1;1">
+      <mpath xlink:href="#reuse"/>
+    </animateMotion>
+  </circle>
+    <text x="116" y="661" class="role" text-anchor="start">팀 온톨로지</text>
+    <text x="116" y="701" class="minor" text-anchor="start">다음 요청에서 규칙 재사용</text>
+  <path d="M493 673H444" class="wire"/>
+    <use xlink:href="#arrow" transform="translate(433 673) rotate(180)"/>
+    <text x="600" y="662" class="action" text-anchor="middle">업무 규칙</text>
+    <text x="600" y="699" class="minor" text-anchor="middle">범위와 예외</text>
+  <g class="wire">
+    <path d="M767 673h18c31 0 24-36 59-36h37"/>
+    <path d="M767 673h18c31 0 24 36 59 36h37" class="dashed"/>
+  </g>
+    <use xlink:href="#concept" transform="translate(762 673)"/>
+    <use xlink:href="#node" transform="translate(881 637)"/>
+    <use xlink:href="#addition" transform="translate(881 709)"/>
+    <text x="913" y="646" class="label" text-anchor="start">구현 코드와 테스트</text>
+    <text x="913" y="718" class="label accent" text-anchor="start">새 사용처와 테스트</text>
+</svg>
