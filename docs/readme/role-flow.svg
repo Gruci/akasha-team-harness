@@ -1,158 +1,118 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="754" viewBox="0 0 1200 754" role="img" aria-labelledby="title desc" lang="en">
-  <title id="title">How one feature informs the next</title>
-  <desc id="desc">The admin sets checks and approval rules. A user requests a feature and the agent looks up existing rules. Direct users approve a preview before implementation. With a relay, users approve the tested result instead. Edits to existing shared code also need admin approval. After checks pass, a recorded rule merges with its code and tests. A later task can reuse the rule and link a new use and test.</desc>
-  <style>
-    text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;fill:#1b1a29;letter-spacing:-.45px}
-    .stroke,.wire{fill:none;stroke-linecap:round;stroke-linejoin:round}
-    .wire{stroke:#6957e6;stroke-width:2.8}
-    .dashed{stroke-dasharray:6 8}
-    .role{font-size:31px;font-weight:700}
-    .label{font-size:25px;font-weight:500}
-    .action{font-size:27px;font-weight:650}
-    .minor{font-size:23px;fill:#514e68}
-    .accent{fill:#513bc6}
-    .conditional{fill:#483998}
-    @media (prefers-reduced-motion:reduce){.signal{display:none}}
-  </style>
-  <defs>
-    <linearGradient id="paper" x2=".8" y2=".5">
-      <stop stop-color="#fbfbfa"/><stop offset="1" stop-color="#f4f5f9"/>
-    </linearGradient>
-    <linearGradient id="tint" x1="0" y1="0" x2=".95" y2=".35">
-      <stop stop-color="#f0eeff"/><stop offset="1" stop-color="#eae9fa"/>
-    </linearGradient>
-    <linearGradient id="glass" x1=".15" x2=".8" y2="1">
-      <stop stop-color="#fff"/><stop offset="1" stop-color="#f2f0ff"/>
-    </linearGradient>
-    <linearGradient id="ink" x1=".2" x2=".8" y2="1">
-      <stop stop-color="#8d80ff"/><stop offset="1" stop-color="#5c46e0"/>
-    </linearGradient>
-    <pattern id="hatch" width="4" height="4" patternTransform="rotate(26)" patternUnits="userSpaceOnUse">
-      <path d="M1 0v4" stroke="#353149" stroke-width=".85"/>
-    </pattern>
-    <g id="key" stroke="#302d45" stroke-width="2.1" stroke-linejoin="round">
-      <rect x="-29" y="-25" width="58" height="56" rx="16" fill="#cccbe1"/>
-      <rect x="-29" y="-25" width="58" height="56" rx="16" fill="url(#hatch)" opacity=".5"/>
-      <rect x="-29" y="-30" width="58" height="55" rx="16" fill="url(#glass)"/>
-    </g>
-    <g id="user">
-      <use xlink:href="#key"/>
-      <g class="stroke" stroke="#25223e" stroke-width="2.9">
-        <circle cy="-9" r="7.5"/>
-        <path d="M-14 12c1-12.5 27-12.5 28 0"/>
-      </g>
-    </g>
-    <g id="agent">
-      <use xlink:href="#key"/>
-      <rect x="-29" y="-30" width="58" height="55" rx="16" fill="url(#ink)" stroke="#302d45" stroke-width="2.1"/>
-      <path d="m-15-12 10 10-10 10M1 8h14" stroke="#fff" stroke-width="3.6" class="stroke"/>
-    </g>
-    <g id="admin">
-      <use xlink:href="#key"/>
-      <g class="stroke" stroke="#25223e" stroke-width="2.8">
-        <path d="M-15-10h5m8 0h17M-15 5H2m8 0h5"/>
-        <circle cx="-6" cy="-10" r="4"/><circle cx="6" cy="5" r="4"/>
-      </g>
-    </g>
-    <g id="dot" stroke="#5440ce" stroke-width="3">
-      <circle r="7.5" fill="#fff"/>
-    </g>
-    <circle id="pin" r="7" fill="#5440ce"/>
-    <path id="arrow" d="M-14-7 0 0-14 7Z" fill="#624dec" stroke="#624dec" stroke-width="1.4" stroke-linejoin="round"/>
-    <path id="down" d="m-6-3 6 6 6-6" class="stroke" stroke="#6853ea" stroke-width="3"/>
-    <g id="merge" class="stroke" stroke="#5c46de" stroke-width="3.5">
-      <path d="M-9-12v24m0-20C-9 5 11-4 11 9"/>
-      <circle cx="-9" cy="-14" r="4.7" fill="white"/>
-      <circle cx="-9" cy="15" r="4.7" fill="white"/>
-      <circle cx="11" cy="12" r="4.7" fill="white"/>
-    </g>
-    <g id="concept" stroke="#282641" stroke-width="2">
-      <path d="M-16-3v7a16 7.6 0 0 0 32 0v-7Z" fill="#4b3ab4"/>
-      <ellipse cy="-3" rx="16" ry="7.6" fill="url(#ink)"/>
-      <ellipse cy="-3" rx="5" ry="2.45" fill="white" stroke="none"/>
-    </g>
-    <g id="node" stroke="#2c2a49" stroke-width="1.9">
-      <path d="M-11-3v6a11 5.5 0 0 0 22 0v-6Z" fill="#c3c0e5"/>
-      <ellipse cy="-3" rx="11" ry="5.5" fill="white"/>
-    </g>
-    <g id="addition" class="stroke" stroke="#5743d2" stroke-width="2.7">
-      <circle r="13" fill="#fff"/><path d="M-5.4 0H5.4M0-5.4V5.4"/>
-    </g>
-  </defs>
-  <rect width="1200" height="754" rx="18" fill="url(#paper)"/>
-  <path d="M0 592h1200v144q0 18-18 18H18q-18 0-18-18Z" fill="url(#tint)"/>
-  <!-- The three participants. Time runs down the page. -->
-    <use xlink:href="#user" transform="translate(180 60)"/>
-    <text x="180" y="131" class="role" text-anchor="middle">User</text>
-    <use xlink:href="#agent" transform="translate(600 60)"/>
-    <text x="600" y="131" class="role" text-anchor="middle">AI agent</text>
-    <use xlink:href="#admin" transform="translate(1020 60)"/>
-    <text x="1020" y="131" class="role" text-anchor="middle">Admin</text>
-  <path d="M180 152V497M1020 152V497" stroke="#c4c3d6" stroke-width="2.5" fill="none"/>
-  <path d="M600 152V375M600 421v98" class="wire"/>
-    <text x="390" y="186" class="label" text-anchor="middle">Request a feature</text>
-    <path d="M180 201H572" class="wire"/>
-    <use xlink:href="#dot" transform="translate(180 201)"/>
-    <use xlink:href="#arrow" transform="translate(586 201)"/>
-    <text x="810" y="186" class="label" text-anchor="middle">Set checks and approvals</text>
-    <path d="M1020 201H628" class="wire"/>
-    <use xlink:href="#dot" transform="translate(1020 201)"/>
-    <use xlink:href="#arrow" transform="translate(614 201) rotate(180)"/>
-    <use xlink:href="#pin" transform="translate(600 201)"/>
-    <text x="390" y="261" class="label" text-anchor="middle">Find rules and show a preview</text>
-    <path d="M600 276H208" class="wire"/>
-    <use xlink:href="#dot" transform="translate(600 276)"/>
-    <use xlink:href="#arrow" transform="translate(194 276) rotate(180)"/>
-    <use xlink:href="#pin" transform="translate(180 276)"/>
-    <text x="390" y="336" class="label" text-anchor="middle">Direct use · Approve preview</text>
-    <path d="M180 351H572" class="wire"/>
-    <use xlink:href="#dot" transform="translate(180 351)"/>
-    <use xlink:href="#arrow" transform="translate(586 351)"/>
-    <use xlink:href="#pin" transform="translate(600 351)"/>
-    <use xlink:href="#down" transform="translate(600 235)"/>
-    <use xlink:href="#down" transform="translate(180 308)"/>
-    <use xlink:href="#down" transform="translate(600 372)"/>
-    <text x="600" y="407" class="action" text-anchor="middle">Build, test and review</text>
-  <!-- A relay skips the preview. The user approves the result before merge. -->
-    <text x="390" y="482" class="label conditional" text-anchor="middle">Via relay · Approve result</text>
-    <path d="M180 497H572" class="wire dashed"/>
-    <use xlink:href="#dot" transform="translate(180 497)"/>
-    <use xlink:href="#arrow" transform="translate(586 497)"/>
-  <!-- Edits to existing shared code need a separate admin approval. -->
-    <text x="810" y="482" class="label conditional" text-anchor="middle">Approve edits to shared code</text>
-    <path d="M1020 497H628" class="wire dashed"/>
-    <use xlink:href="#dot" transform="translate(1020 497)"/>
-    <use xlink:href="#arrow" transform="translate(614 497) rotate(180)"/>
-    <use xlink:href="#pin" transform="translate(600 497)"/>
-    <use xlink:href="#down" transform="translate(600 519)"/>
-    <use xlink:href="#merge" transform="translate(432 553)"/>
-    <text x="617" y="561" class="action accent" text-anchor="middle">Merge after checks pass</text>
-  <path d="M600 575v27" class="wire"/>
-    <use xlink:href="#arrow" transform="translate(600 612) rotate(90)"/>
-  <!-- A merged rule can return to the next request with another use and test. -->
-  <g transform="translate(94 673)">
-    <path id="reuse" d="M0 0H-7Q-47 0-47-40V-432Q-47-472-7-472H55" class="wire"/>
-  </g>
-    <use xlink:href="#arrow" transform="translate(165 201)"/>
-  <path d="m39 389 8-9 8 9" class="wire"/>
-  <circle class="signal" cx="94" cy="673" r="5.5" stroke="#fff" stroke-width="2" fill="#5641dc">
-    <animateMotion dur="7s" repeatCount="indefinite" calcMode="linear" keyTimes="0;.24;.92;1" keyPoints="0;0;1;1">
-      <mpath xlink:href="#reuse"/>
-    </animateMotion>
-  </circle>
-    <text x="116" y="661" class="role" text-anchor="start">Team ontology</text>
-    <text x="116" y="701" class="minor" text-anchor="start">Reuse on the next request</text>
-  <path d="M493 673H444" class="wire"/>
-    <use xlink:href="#arrow" transform="translate(433 673) rotate(180)"/>
-    <text x="600" y="662" class="action" text-anchor="middle">Business rule</text>
-    <text x="600" y="699" class="minor" text-anchor="middle">Scope and exceptions</text>
-  <g class="wire">
-    <path d="M767 673h18c31 0 24-36 59-36h37"/>
-    <path d="M767 673h18c31 0 24 36 59 36h37" class="dashed"/>
-  </g>
-    <use xlink:href="#concept" transform="translate(762 673)"/>
-    <use xlink:href="#node" transform="translate(881 637)"/>
-    <use xlink:href="#addition" transform="translate(881 709)"/>
-    <text x="913" y="646" class="label" text-anchor="start">Code and tests</text>
-    <text x="913" y="718" class="label accent" text-anchor="start">New use and test</text>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="906" viewBox="0 0 1200 906" role="img" aria-labelledby="title desc" lang="en">
+<title id="title">From a feature request to a merge and a recorded rule</title>
+<desc id="desc">Akasha's three layers, the team ontology, the implementation and the required checks, are pulled apart, and what Akasha does is numbered between them. A user requests a feature. 1 Find existing business rules. The team ontology holds business rules and exceptions linked to code and tests. 2 Check for existing code first. 3 Isolate each task. Here the user approves the preview before implementation. The AI builds and tests the approved behavior. 4 A second AI reviews and the required checks run. 5 Changes merge one at a time after the checks. Here an admin approves edits to shared code. After the merge, 6 verified rules and exceptions are recorded with links to code and tests, and the next task reuses them. An admin changes a rule's outcome or scope and sets the required checks and access.</desc>
+<defs>
+<linearGradient id="paper" x2=".85" y2=".45"><stop stop-color="#fafaf9"/><stop offset="1" stop-color="#f1f2f7"/></linearGradient>
+<linearGradient id="porcelain" x1=".35" y1=".15" x2=".45" y2=".95"><stop stop-color="#fff"/><stop offset="1" stop-color="#f6f5ff"/></linearGradient>
+<linearGradient id="violet" x1=".7" y1="0" x2=".4" y2="1"><stop stop-color="#9388ff"/><stop offset=".9" stop-color="#6955ed"/></linearGradient>
+<linearGradient id="edge"><stop stop-color="#c4c2d9"/><stop offset=".055" stop-color="#e2e1f0"/><stop offset=".45" stop-color="#e9e9f8"/><stop offset=".498" stop-color="#d1cfe2"/><stop offset=".55" stop-color="#b4b2d0"/><stop offset=".94" stop-color="#c8c6e0"/><stop offset="1" stop-color="#dddcf3"/></linearGradient>
+<pattern id="etch" width="4" height="4" patternTransform="rotate(22)" patternUnits="userSpaceOnUse"><path d="M1 0v4" stroke="#32304c" stroke-width=".85"/></pattern>
+<pattern id="grid" width="48" height="20" patternUnits="userSpaceOnUse"><path d="m0 0 48 20M48 0 0 20" stroke="#c6c5d6" stroke-width="1" fill="none"/></pattern>
+<path id="sheet" d="M-203-9-20-85Q0-93 20-85L203-9Q224 0 203 9L20 85Q0 93-20 85L-203 9Q-224 0-203-9Z"/>
+<path id="side" d="M-213.5 0Q-213.5 4.5-203 9L-20 85Q0 93 20 85L203 9Q213.5 4.5 213.5 0V12Q213.5 16.5 203 21L20 97Q0 105-20 97L-203 21Q-213.5 16.5-213.5 12Z"/>
+<g id="slab" stroke="#28273c" stroke-width="2.1"><use xlink:href="#side" fill="url(#edge)"/><use xlink:href="#side" fill="url(#etch)" opacity=".47" stroke="none"/><use xlink:href="#sheet" fill="url(#porcelain)"/></g>
+<g id="terminal" stroke="#29283e" stroke-width="1.9"><path d="M-12.5-6v6a12.5 5.7 0 0 0 25 0v-6Z" fill="#bbb8df"/><ellipse cy="-6" rx="12.5" ry="5.7" fill="#fff"/></g>
+<g id="junction" stroke="#29283e" stroke-width="2"><path d="M-19-10V0a19 8.6 0 0 0 38 0v-10Z" fill="#4c3abd"/><ellipse cy="-10" rx="19" ry="8.6" fill="#7866ff"/><ellipse cy="-10" rx="6.4" ry="2.9" fill="#fff" stroke="none"/></g>
+<path id="merge" d="M-14 33 0 39 20 22"/>
+<filter id="soft" x="-.3" y="-.6" width="1.6" height="2.2" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="12"/></filter>
+<marker id="ho" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#b8660b"/></marker>
+<marker id="hk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#2c2a49"/></marker>
+<g id="users" fill="none" stroke-width="2.3" stroke-linecap="round"><circle cx="-3" cy="-5" r="4.6"/><path d="M-12 10c0-9.5 18-9.5 18 0M5-9.4a4.6 4.6 0 0 1 0 8.8M9.5 3.6c3 1 4.5 3.4 4.5 6.4"/></g>
+<g id="p" fill="none" stroke-width="2.6" stroke-linecap="round"><circle cy="-5" r="4.8"/><path d="M-9 10c.7-9.5 17.3-9.5 18 0"/></g>
+<g id="s" fill="none" stroke-width="2.5" stroke-linecap="round"><path d="M-11-5h4m8 0h10M-11 6H0m8 0h3"/><circle cx="-3" cy="-5" r="3.6"/><circle cx="4" cy="6" r="3.6"/></g>
+</defs>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;fill:#14141c;letter-spacing:-.1px}
+.join{fill:none;stroke-linejoin:round;stroke-linecap:round} .trace{stroke:#5644d4;stroke-width:3.5}
+.ak{fill:#f1efff;stroke:#5b46e0;stroke-width:2.6} .akg{fill:#e9f6f0;stroke:#0b7a5a;stroke-width:2.6}
+.pc{fill:#fff3dc;stroke:#c98a33;stroke-width:1.8} .adm{fill:#2c2a49}
+.wo{fill:none;stroke:#b8660b;stroke-width:2.8;stroke-linecap:round} .wk{fill:none;stroke:#2c2a49;stroke-width:2.8;stroke-linecap:round}
+.up{fill:none;stroke:#0b7a5a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.title{font-size:32px;font-weight:700;letter-spacing:-.5px} .lay{font-size:27px;font-weight:700;fill:#4331c4;letter-spacing:-.5px}
+.st{font-size:20px;font-weight:700} .ct{font-size:19px;font-weight:700} .cs{font-size:17px;font-weight:700}
+.sub{font-size:19px;fill:#45425c} .ss{font-size:17px;font-weight:500;fill:#45425c} .tiny{font-size:15px;font-weight:500;fill:#45425c}
+.num{font-size:16px;font-weight:700;fill:#fff;letter-spacing:0}
+.grn{fill:#0b7a5a} .hum{fill:#7a3d00} .wht{fill:#fff} .pale{fill:#ecebf7}
+</style>
+<rect width="1200" height="906" rx="18" fill="url(#paper)"/>
+<text x="36" y="52" class="title" text-anchor="start">From a feature request to a merge and a recorded rule</text>
+<rect x="36" y="67" width="20" height="20" rx="6" class="ak"/>
+<text x="64" y="83" class="sub" text-anchor="start">Done by Akasha</text>
+<rect x="226" y="67" width="20" height="20" rx="6" class="pc"/>
+<text x="254" y="83" class="sub" text-anchor="start">Done by the user</text>
+<rect x="432" y="67" width="20" height="20" rx="6" class="adm"/>
+<text x="460" y="83" class="sub" text-anchor="start">Done by an admin</text>
+<rect x="24" y="119" width="216" height="46" rx="12" class="pc"/>
+<use xlink:href="#users" transform="translate(48 142) scale(0.85)" stroke="#a55606"/>
+<text x="68" y="140" class="cs hum" text-anchor="start">User</text>
+<text x="68" y="158" class="tiny" text-anchor="start">HR staff, developers</text>
+<path d="M240 142H378" class="wo" marker-end="url(#ho)"/>
+<text x="312" y="131" class="ct hum" text-anchor="middle">Request</text>
+<path d="M414 236V676M814 236V676" stroke="#76748f" stroke-dasharray="4 6" stroke-width="1.5" fill="none"/>
+<path d="M320 831V252q0-16 16-16H378" class="up"/>
+<g transform="translate(614 676)"><use xlink:href="#sheet" y="26" fill="#35305d" opacity=".16" filter="url(#soft)"/><use xlink:href="#side" fill="#4937c7" stroke="#252440" stroke-width="2"/><use xlink:href="#side" fill="url(#etch)" opacity=".7"/><use xlink:href="#sheet" fill="url(#violet)" stroke="#292644" stroke-width="2.1"/><g class="join" stroke="#fff" stroke-width="3.5"><use xlink:href="#merge" x="-106" y="-18"/><use xlink:href="#merge" x="-53" y="4"/><use xlink:href="#merge" y="26"/><path opacity=".78" stroke-width="2" d="M60 38 145 3M72 43 157 8M84 48 169 13"/></g></g>
+<g transform="translate(614 473)"><use xlink:href="#sheet" y="26" fill="#35305d" opacity=".13" filter="url(#soft)"/><use xlink:href="#slab"/><g class="join" stroke="#353247" stroke-width="3"><path d="m-157 9 72 30m-48-34 17 7m11 5 43 18m-48-33 20 8m12 5 43 18"/><path d="m-70 46 18 7m17 7L0 75m-50-35 42 17" stroke="#7257ec"/><path transform="translate(92 36) rotate(-22.5)" d="M-16-9-30 0-16 9M16-9 30 0 16 9M6-13-6 13" stroke-width="4.5"/></g></g>
+<g transform="translate(614 236)"><use xlink:href="#sheet" y="26" fill="#35305d" opacity=".13" filter="url(#soft)"/><use xlink:href="#slab"/><use xlink:href="#sheet" fill="url(#grid)" opacity=".43"/><path class="join trace" d="M-122 3-58-24 0 0 57-24 122 3M-122 3-24 43Q0 53 24 43L122 3M-58-24-16-41Q0-48 16-41L57-24M0 0V48"/><use xlink:href="#terminal" x="-122" y="3"/><use xlink:href="#terminal" x="-58" y="-24"/><use xlink:href="#terminal" y="-44"/><use xlink:href="#terminal" x="57" y="-24"/><use xlink:href="#terminal" x="122" y="3"/><use xlink:href="#terminal" y="48"/><use xlink:href="#junction"/><ellipse cx="-122" cy="1" rx="19" ry="13" fill="none" stroke="#0b7a5a" stroke-width="3"/></g>
+<path d="M368 226L385 236L368 246Z" fill="#0b7a5a"/>
+<rect x="24" y="831" width="1152" height="46" rx="12" fill="#5b46e0"/>
+<text x="481" y="861" class="st wht" text-anchor="end">Default branch</text>
+<text x="497" y="860" class="ss pale" text-anchor="start">Code, tests and rule records that passed the checks</text>
+<path d="M601 165H627L614 179Z" fill="#5b46e0"/><rect x="384" y="118" width="460" height="48" rx="14" class="ak"/>
+<circle cx="414" cy="142" r="13" fill="#5b46e0"/>
+<text x="414" y="148" class="num" text-anchor="middle">1</text>
+<text x="436" y="149" class="st" text-anchor="start">Find existing business rules</text>
+<path d="M601 402H627L614 416Z" fill="#5b46e0"/><rect x="384" y="321" width="460" height="82" rx="14" class="ak"/>
+<circle cx="414" cy="345" r="13" fill="#5b46e0"/>
+<text x="414" y="351" class="num" text-anchor="middle">2</text>
+<text x="436" y="352" class="st" text-anchor="start">Check for existing code first</text>
+<circle cx="414" cy="379" r="13" fill="#5b46e0"/>
+<text x="414" y="385" class="num" text-anchor="middle">3</text>
+<text x="436" y="386" class="st" text-anchor="start">Isolate each task</text>
+<path d="M601 605H627L614 619Z" fill="#5b46e0"/><rect x="384" y="558" width="460" height="48" rx="14" class="ak"/>
+<circle cx="414" cy="582" r="13" fill="#5b46e0"/>
+<text x="414" y="588" class="num" text-anchor="middle">4</text>
+<text x="436" y="589" class="st" text-anchor="start">Second AI review and required checks</text>
+<path d="M601 808H627L614 822Z" fill="#5b46e0"/><rect x="384" y="761" width="460" height="48" rx="14" class="ak"/>
+<circle cx="414" cy="785" r="13" fill="#5b46e0"/>
+<text x="414" y="791" class="num" text-anchor="middle">5</text>
+<text x="436" y="792" class="st" text-anchor="start">Check, then merge one at a time</text>
+<text x="24" y="232" class="lay" text-anchor="start">Team ontology</text>
+<text x="24" y="259" class="ss" text-anchor="start">Business rules and exceptions</text>
+<text x="24" y="281" class="ss" text-anchor="start">linked to code and tests</text>
+<text x="24" y="469" class="lay" text-anchor="start">Implementation</text>
+<text x="24" y="496" class="ss" text-anchor="start">The AI builds and tests</text>
+<text x="24" y="518" class="ss" text-anchor="start">the approved behavior</text>
+<text x="24" y="672" class="lay" text-anchor="start">Required checks</text>
+<text x="24" y="699" class="ss" text-anchor="start">Checks the team chose</text>
+<text x="24" y="308" class="cs grn" text-anchor="start">Reused on the next task</text>
+<path d="M300 766H320" class="up"/><rect x="24" y="717" width="276" height="98" rx="14" class="akg"/>
+<circle cx="54" cy="743" r="13" fill="#0b7a5a"/>
+<text x="54" y="749" class="num" text-anchor="middle">6</text>
+<text x="76" y="750" class="st grn" text-anchor="start">Record verified rules</text>
+<text x="42" y="776" class="ss" text-anchor="start">Links rules and exceptions</text>
+<text x="42" y="798" class="ss" text-anchor="start">to code and tests</text>
+<rect x="920" y="196" width="232" height="80" rx="12" class="adm"/>
+<use xlink:href="#s" transform="translate(944 215) scale(0.85)" stroke="#fff"/>
+<text x="964" y="222" class="ct wht" text-anchor="start">Admin</text>
+<text x="936" y="245" class="ss pale" text-anchor="start">Change a rule's outcome</text>
+<text x="936" y="267" class="ss pale" text-anchor="start">or scope</text>
+<path d="M920 236H846" class="wk" marker-end="url(#hk)"/>
+<rect x="920" y="322" width="232" height="80" rx="12" class="pc"/>
+<use xlink:href="#p" transform="translate(944 341) scale(0.85)" stroke="#a55606"/>
+<text x="964" y="348" class="ct hum" text-anchor="start">User</text>
+<text x="936" y="371" class="ss" text-anchor="start">Approve the preview</text>
+<text x="936" y="393" class="ss" text-anchor="start">before implementation</text>
+<path d="M920 362H850" class="wo" marker-end="url(#ho)"/>
+<rect x="920" y="636" width="232" height="80" rx="12" class="adm"/>
+<use xlink:href="#s" transform="translate(944 655) scale(0.85)" stroke="#fff"/>
+<text x="964" y="662" class="ct wht" text-anchor="start">Admin</text>
+<text x="936" y="685" class="ss pale" text-anchor="start">Set required checks</text>
+<text x="936" y="707" class="ss pale" text-anchor="start">and access</text>
+<path d="M920 676H846" class="wk" marker-end="url(#hk)"/>
+<rect x="920" y="745" width="232" height="80" rx="12" class="adm"/>
+<use xlink:href="#s" transform="translate(944 764) scale(0.85)" stroke="#fff"/>
+<text x="964" y="771" class="ct wht" text-anchor="start">Admin</text>
+<text x="936" y="794" class="ss pale" text-anchor="start">Approve edits to</text>
+<text x="936" y="816" class="ss pale" text-anchor="start">shared code</text>
+<path d="M920 785H850" class="wk" marker-end="url(#hk)"/>
 </svg>

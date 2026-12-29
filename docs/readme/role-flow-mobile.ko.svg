@@ -1,162 +1,106 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="644" height="891" viewBox="0 0 644 891" role="img" aria-labelledby="title desc" lang="ko">
-  <title id="title">한 기능이 팀의 다음 작업으로 이어지는 과정</title>
-  <desc id="desc">관리자는 필수 검사와 승인 범위를 정합니다. 사용자의 요청을 받은 에이전트가 기존 업무 규칙을 찾습니다. 직접 사용하면 시안 승인 후 구현과 테스트를 진행합니다. 중계로 맡기면 시안 없이 결과를 승인합니다. 기존 공용 코드를 고치면 관리자 승인도 받습니다. 기록한 규칙과 코드, 테스트는 검사 통과 후 함께 병합됩니다. 다음 작업에서 해당 규칙을 찾아 새 사용처와 테스트를 연결할 수 있습니다.</desc>
-  <style>
-    text{font-family:"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;fill:#1b1a29;letter-spacing:-.75px}
-    .stroke,.wire{fill:none;stroke-linecap:round;stroke-linejoin:round}
-    .wire{stroke:#6957e6;stroke-width:2.8}
-    .dashed{stroke-dasharray:6 8}
-    .role{font-size:28px;font-weight:700}
-    .label{font-size:24px;font-weight:500}
-    .action{font-size:27px;font-weight:650}
-    .minor{font-size:22px;fill:#514e68}
-    .accent{fill:#513bc6}
-    .conditional{fill:#483998}
-    @media (prefers-reduced-motion:reduce){.signal{display:none}}
-  </style>
-  <defs>
-    <linearGradient id="paper" x2=".8" y2=".5">
-      <stop stop-color="#fbfbfa"/><stop offset="1" stop-color="#f4f5f9"/>
-    </linearGradient>
-    <linearGradient id="tint" x1="0" y1="0" x2=".95" y2=".35">
-      <stop stop-color="#f0eeff"/><stop offset="1" stop-color="#eae9fa"/>
-    </linearGradient>
-    <linearGradient id="glass" x1=".15" x2=".8" y2="1">
-      <stop stop-color="#fff"/><stop offset="1" stop-color="#f2f0ff"/>
-    </linearGradient>
-    <linearGradient id="ink" x1=".2" x2=".8" y2="1">
-      <stop stop-color="#8d80ff"/><stop offset="1" stop-color="#5c46e0"/>
-    </linearGradient>
-    <pattern id="hatch" width="4" height="4" patternTransform="rotate(26)" patternUnits="userSpaceOnUse">
-      <path d="M1 0v4" stroke="#353149" stroke-width=".85"/>
-    </pattern>
-    <g id="key" stroke="#302d45" stroke-width="2.1" stroke-linejoin="round">
-      <rect x="-29" y="-25" width="58" height="56" rx="16" fill="#cccbe1"/>
-      <rect x="-29" y="-25" width="58" height="56" rx="16" fill="url(#hatch)" opacity=".5"/>
-      <rect x="-29" y="-30" width="58" height="55" rx="16" fill="url(#glass)"/>
-    </g>
-    <g id="user">
-      <use xlink:href="#key"/>
-      <g class="stroke" stroke="#25223e" stroke-width="2.9">
-        <circle cy="-9" r="7.5"/>
-        <path d="M-14 12c1-12.5 27-12.5 28 0"/>
-      </g>
-    </g>
-    <g id="agent">
-      <use xlink:href="#key"/>
-      <rect x="-29" y="-30" width="58" height="55" rx="16" fill="url(#ink)" stroke="#302d45" stroke-width="2.1"/>
-      <path d="m-15-12 10 10-10 10M1 8h14" stroke="#fff" stroke-width="3.6" class="stroke"/>
-    </g>
-    <g id="admin">
-      <use xlink:href="#key"/>
-      <g class="stroke" stroke="#25223e" stroke-width="2.8">
-        <path d="M-15-10h5m8 0h17M-15 5H2m8 0h5"/>
-        <circle cx="-6" cy="-10" r="4"/><circle cx="6" cy="5" r="4"/>
-      </g>
-    </g>
-    <g id="dot" stroke="#5440ce" stroke-width="3">
-      <circle r="7.5" fill="#fff"/>
-    </g>
-    <circle id="pin" r="7" fill="#5440ce"/>
-    <path id="arrow" d="M-14-7 0 0-14 7Z" fill="#624dec" stroke="#624dec" stroke-width="1.4" stroke-linejoin="round"/>
-    <path id="down" d="m-6-3 6 6 6-6" class="stroke" stroke="#6853ea" stroke-width="3"/>
-    <g id="merge" class="stroke" stroke="#5c46de" stroke-width="3.5">
-      <path d="M-9-12v24m0-20C-9 5 11-4 11 9"/>
-      <circle cx="-9" cy="-14" r="4.7" fill="white"/>
-      <circle cx="-9" cy="15" r="4.7" fill="white"/>
-      <circle cx="11" cy="12" r="4.7" fill="white"/>
-    </g>
-    <g id="concept" stroke="#282641" stroke-width="2">
-      <path d="M-16-3v7a16 7.6 0 0 0 32 0v-7Z" fill="#4b3ab4"/>
-      <ellipse cy="-3" rx="16" ry="7.6" fill="url(#ink)"/>
-      <ellipse cy="-3" rx="5" ry="2.45" fill="white" stroke="none"/>
-    </g>
-    <g id="node" stroke="#2c2a49" stroke-width="1.9">
-      <path d="M-11-3v6a11 5.5 0 0 0 22 0v-6Z" fill="#c3c0e5"/>
-      <ellipse cy="-3" rx="11" ry="5.5" fill="white"/>
-    </g>
-    <g id="addition" class="stroke" stroke="#5743d2" stroke-width="2.7">
-      <circle r="13" fill="#fff"/><path d="M-5.4 0H5.4M0-5.4V5.4"/>
-    </g>
-  </defs>
-  <rect width="644" height="891" rx="18" fill="url(#paper)"/>
-  <path d="M0 636h644v237q0 18-18 18H18q-18 0-18-18Z" fill="url(#tint)"/>
-  <!-- The three participants. Time runs down the page. -->
-    <use xlink:href="#user" transform="translate(83 54)"/>
-    <text x="83" y="122" class="role" text-anchor="middle">사용자</text>
-    <use xlink:href="#agent" transform="translate(322 54)"/>
-    <text x="322" y="122" class="role" text-anchor="middle">에이전트</text>
-    <use xlink:href="#admin" transform="translate(561 54)"/>
-    <text x="561" y="122" class="role" text-anchor="middle">관리자</text>
-  <path d="M83 143V541M561 143V541" stroke="#c4c3d6" stroke-width="2.5" fill="none"/>
-  <path d="M322 143V409M322 456v109" class="wire"/>
-    <text x="202.5" y="195" class="label" text-anchor="middle">기능 요청</text>
-    <path d="M83 211H294" class="wire"/>
-    <use xlink:href="#dot" transform="translate(83 211)"/>
-    <use xlink:href="#arrow" transform="translate(308 211)"/>
-    <text x="441.5" y="165" class="label" text-anchor="middle">검사와 승인</text>
-    <text x="441.5" y="195" class="label" text-anchor="middle">기준 설정</text>
-    <path d="M561 211H350" class="wire"/>
-    <use xlink:href="#dot" transform="translate(561 211)"/>
-    <use xlink:href="#arrow" transform="translate(336 211) rotate(180)"/>
-    <use xlink:href="#pin" transform="translate(322 211)"/>
-    <text x="202.5" y="255" class="label" text-anchor="middle">규칙 조회 후</text>
-    <text x="202.5" y="285" class="label" text-anchor="middle">시안 제시</text>
-    <path d="M322 301H111" class="wire"/>
-    <use xlink:href="#dot" transform="translate(322 301)"/>
-    <use xlink:href="#arrow" transform="translate(97 301) rotate(180)"/>
-    <use xlink:href="#pin" transform="translate(83 301)"/>
-    <text x="202.5" y="345" class="label" text-anchor="middle">직접 사용 시</text>
-    <text x="202.5" y="375" class="label" text-anchor="middle">시안 승인</text>
-    <path d="M83 391H294" class="wire"/>
-    <use xlink:href="#dot" transform="translate(83 391)"/>
-    <use xlink:href="#arrow" transform="translate(308 391)"/>
-    <use xlink:href="#pin" transform="translate(322 391)"/>
-    <use xlink:href="#down" transform="translate(322 250)"/>
-    <use xlink:href="#down" transform="translate(83 341)"/>
-    <use xlink:href="#down" transform="translate(322 410)"/>
-    <text x="322" y="445" class="action" text-anchor="middle">구현 · 테스트 · 검토</text>
-  <!-- A relay skips the preview. The user approves the result before merge. -->
-    <text x="202.5" y="495" class="label conditional" text-anchor="middle">중계 시</text>
-    <text x="202.5" y="525" class="label conditional" text-anchor="middle">결과 승인</text>
-    <path d="M83 541H294" class="wire dashed"/>
-    <use xlink:href="#dot" transform="translate(83 541)"/>
-    <use xlink:href="#arrow" transform="translate(308 541)"/>
-  <!-- Edits to existing shared code need a separate admin approval. -->
-    <text x="441.5" y="495" class="label conditional" text-anchor="middle">기존 공용 코드</text>
-    <text x="441.5" y="525" class="label conditional" text-anchor="middle">수정 시 승인</text>
-    <path d="M561 541H350" class="wire dashed"/>
-    <use xlink:href="#dot" transform="translate(561 541)"/>
-    <use xlink:href="#arrow" transform="translate(336 541) rotate(180)"/>
-    <use xlink:href="#pin" transform="translate(322 541)"/>
-    <use xlink:href="#down" transform="translate(322 562)"/>
-    <use xlink:href="#merge" transform="translate(167 597)"/>
-    <text x="339" y="606" class="action accent" text-anchor="middle">필수 검사 통과 후 병합</text>
-  <path d="M322 618v23" class="wire"/>
-    <use xlink:href="#arrow" transform="translate(322 653) rotate(90)"/>
-  <!-- A merged rule can return to the next request with another use and test. -->
-  <g transform="translate(76 689)">
-    <path id="reuse" d="M0 0H-19Q-51 0-51-32V-448Q-51-478-21-478H-19" class="wire"/>
-  </g>
-    <use xlink:href="#arrow" transform="translate(69 211)"/>
-  <path d="m18 460 7-8 7 8" class="wire"/>
-  <circle class="signal" cx="76" cy="689" r="5.5" stroke="#fff" stroke-width="2" fill="#5641dc">
-    <animateMotion dur="7s" repeatCount="indefinite" calcMode="linear" keyTimes="0;.24;.92;1" keyPoints="0;0;1;1">
-      <mpath xlink:href="#reuse"/>
-    </animateMotion>
-  </circle>
-    <text x="94" y="699" class="role" text-anchor="start">팀 온톨로지</text>
-    <text x="606" y="698" class="minor" text-anchor="end">다음 요청에서 재사용</text>
-  <path d="M64 730H584" stroke="#cdc8eb" stroke-width="1.5"/>
-    <text x="157" y="800" class="action" text-anchor="middle">업무 규칙</text>
-    <text x="157" y="834" class="minor" text-anchor="middle">범위와 예외</text>
-  <g class="wire">
-    <path d="M299 809h10c26 0 17-36 50-36h12"/>
-    <path d="M299 809h10c26 0 17 36 50 36h12" class="dashed"/>
-  </g>
-    <use xlink:href="#concept" transform="translate(292 809)"/>
-    <use xlink:href="#node" transform="translate(369 773)"/>
-    <use xlink:href="#addition" transform="translate(369 845)"/>
-    <text x="397" y="781" class="label" text-anchor="start">코드와 테스트</text>
-    <text x="397" y="853" class="label accent" text-anchor="start">새 사용처와 테스트</text>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="644" height="1709" viewBox="0 0 644 1709" role="img" aria-labelledby="title desc" lang="ko">
+<title id="title">기능 요청에서 병합, 규칙 기록까지</title>
+<desc id="desc">Akasha의 세 겹인 팀 온톨로지, 구현 코드, 필수 검사를 위아래로 벌려 놓고, 판과 판 사이에 Akasha가 하는 일을 번호 순서로 적은 그림입니다. 사용자가 기능을 요청합니다. 1 기존 업무 규칙 검색. 팀 온톨로지는 코드와 테스트에 연결한 업무 규칙과 예외입니다. 2 같은 기능의 기존 코드 확인, 3 작업별 공간 분리. 여기서 사용자가 구현 전 시안을 승인합니다. AI가 승인한 동작을 구현하고 테스트합니다. 4 다른 AI의 검토와 필수 검사. 5 검사 후 하나씩 병합. 기존 공용 코드 수정은 여기서 관리자가 승인합니다. 병합한 뒤 6 검증한 규칙 기록: 규칙과 예외를 코드와 테스트에 연결해 팀 온톨로지에 남기고, 다음 작업에서 재사용합니다. 규칙의 결과와 적용 범위 변경, 필수 검사와 권한 설정은 관리자가 합니다.</desc>
+<defs>
+<linearGradient id="paper" x2=".85" y2=".45"><stop stop-color="#fafaf9"/><stop offset="1" stop-color="#f1f2f7"/></linearGradient>
+<linearGradient id="porcelain" x1=".35" y1=".15" x2=".45" y2=".95"><stop stop-color="#fff"/><stop offset="1" stop-color="#f6f5ff"/></linearGradient>
+<linearGradient id="violet" x1=".7" y1="0" x2=".4" y2="1"><stop stop-color="#9388ff"/><stop offset=".9" stop-color="#6955ed"/></linearGradient>
+<linearGradient id="edge"><stop stop-color="#c4c2d9"/><stop offset=".055" stop-color="#e2e1f0"/><stop offset=".45" stop-color="#e9e9f8"/><stop offset=".498" stop-color="#d1cfe2"/><stop offset=".55" stop-color="#b4b2d0"/><stop offset=".94" stop-color="#c8c6e0"/><stop offset="1" stop-color="#dddcf3"/></linearGradient>
+<pattern id="etch" width="4" height="4" patternTransform="rotate(22)" patternUnits="userSpaceOnUse"><path d="M1 0v4" stroke="#32304c" stroke-width=".85"/></pattern>
+<pattern id="grid" width="48" height="20" patternUnits="userSpaceOnUse"><path d="m0 0 48 20M48 0 0 20" stroke="#c6c5d6" stroke-width="1" fill="none"/></pattern>
+<path id="sheet" d="M-203-9-20-85Q0-93 20-85L203-9Q224 0 203 9L20 85Q0 93-20 85L-203 9Q-224 0-203-9Z"/>
+<path id="side" d="M-213.5 0Q-213.5 4.5-203 9L-20 85Q0 93 20 85L203 9Q213.5 4.5 213.5 0V12Q213.5 16.5 203 21L20 97Q0 105-20 97L-203 21Q-213.5 16.5-213.5 12Z"/>
+<g id="slab" stroke="#28273c" stroke-width="2.1"><use xlink:href="#side" fill="url(#edge)"/><use xlink:href="#side" fill="url(#etch)" opacity=".47" stroke="none"/><use xlink:href="#sheet" fill="url(#porcelain)"/></g>
+<g id="terminal" stroke="#29283e" stroke-width="1.9"><path d="M-12.5-6v6a12.5 5.7 0 0 0 25 0v-6Z" fill="#bbb8df"/><ellipse cy="-6" rx="12.5" ry="5.7" fill="#fff"/></g>
+<g id="junction" stroke="#29283e" stroke-width="2"><path d="M-19-10V0a19 8.6 0 0 0 38 0v-10Z" fill="#4c3abd"/><ellipse cy="-10" rx="19" ry="8.6" fill="#7866ff"/><ellipse cy="-10" rx="6.4" ry="2.9" fill="#fff" stroke="none"/></g>
+<path id="merge" d="M-14 33 0 39 20 22"/>
+<filter id="soft" x="-.3" y="-.6" width="1.6" height="2.2" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="12"/></filter>
+<marker id="ho" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#b8660b"/></marker>
+<marker id="hk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#2c2a49"/></marker>
+<g id="users" fill="none" stroke-width="2.3" stroke-linecap="round"><circle cx="-3" cy="-5" r="4.6"/><path d="M-12 10c0-9.5 18-9.5 18 0M5-9.4a4.6 4.6 0 0 1 0 8.8M9.5 3.6c3 1 4.5 3.4 4.5 6.4"/></g>
+<g id="p" fill="none" stroke-width="2.6" stroke-linecap="round"><circle cy="-5" r="4.8"/><path d="M-9 10c.7-9.5 17.3-9.5 18 0"/></g>
+<g id="s" fill="none" stroke-width="2.5" stroke-linecap="round"><path d="M-11-5h4m8 0h10M-11 6H0m8 0h3"/><circle cx="-3" cy="-5" r="3.6"/><circle cx="4" cy="6" r="3.6"/></g>
+</defs>
+<style>
+text{font-family:"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;fill:#14141c;letter-spacing:-.6px}
+.join{fill:none;stroke-linejoin:round;stroke-linecap:round} .trace{stroke:#5644d4;stroke-width:3.5}
+.ak{fill:#f1efff;stroke:#5b46e0;stroke-width:2.6} .akg{fill:#e9f6f0;stroke:#0b7a5a;stroke-width:2.6}
+.pc{fill:#fff3dc;stroke:#c98a33;stroke-width:1.8} .adm{fill:#2c2a49}
+.wo{fill:none;stroke:#b8660b;stroke-width:2.8;stroke-linecap:round} .wk{fill:none;stroke:#2c2a49;stroke-width:2.8;stroke-linecap:round}
+.up{fill:none;stroke:#0b7a5a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.title{font-size:31px;font-weight:700;letter-spacing:-1px} .lay{font-size:27px;font-weight:700;fill:#4331c4;letter-spacing:-1px}
+.st{font-size:24px;font-weight:700} .ct{font-size:23px;font-weight:700} .cs{font-size:21px;font-weight:700}
+.sub{font-size:20px;fill:#45425c} .ss{font-size:21px;font-weight:500;fill:#45425c}
+.num{font-size:19px;font-weight:700;fill:#fff;letter-spacing:0}
+.grn{fill:#0b7a5a} .hum{fill:#7a3d00} .wht{fill:#fff} .pale{fill:#ecebf7}
+</style>
+<rect width="644" height="1709" rx="18" fill="url(#paper)"/>
+<path d="M52 1354H28V446q0-16 16-16H86" class="up"/>
+<g transform="translate(322 1058)"><use xlink:href="#sheet" y="26" fill="#35305d" opacity=".16" filter="url(#soft)"/><use xlink:href="#side" fill="#4937c7" stroke="#252440" stroke-width="2"/><use xlink:href="#side" fill="url(#etch)" opacity=".7"/><use xlink:href="#sheet" fill="url(#violet)" stroke="#292644" stroke-width="2.1"/><g class="join" stroke="#fff" stroke-width="3.5"><use xlink:href="#merge" x="-106" y="-18"/><use xlink:href="#merge" x="-53" y="4"/><use xlink:href="#merge" y="26"/><path opacity=".78" stroke-width="2" d="M60 38 145 3M72 43 157 8M84 48 169 13"/></g></g>
+<g transform="translate(322 765)"><use xlink:href="#sheet" y="26" fill="#35305d" opacity=".13" filter="url(#soft)"/><use xlink:href="#slab"/><g class="join" stroke="#353247" stroke-width="3"><path d="m-157 9 72 30m-48-34 17 7m11 5 43 18m-48-33 20 8m12 5 43 18"/><path d="m-70 46 18 7m17 7L0 75m-50-35 42 17" stroke="#7257ec"/><path transform="translate(92 36) rotate(-22.5)" d="M-16-9-30 0-16 9M16-9 30 0 16 9M6-13-6 13" stroke-width="4.5"/></g></g>
+<g transform="translate(322 430)"><use xlink:href="#sheet" y="26" fill="#35305d" opacity=".13" filter="url(#soft)"/><use xlink:href="#slab"/><use xlink:href="#sheet" fill="url(#grid)" opacity=".43"/><path class="join trace" d="M-122 3-58-24 0 0 57-24 122 3M-122 3-24 43Q0 53 24 43L122 3M-58-24-16-41Q0-48 16-41L57-24M0 0V48"/><use xlink:href="#terminal" x="-122" y="3"/><use xlink:href="#terminal" x="-58" y="-24"/><use xlink:href="#terminal" y="-44"/><use xlink:href="#terminal" x="57" y="-24"/><use xlink:href="#terminal" x="122" y="3"/><use xlink:href="#terminal" y="48"/><use xlink:href="#junction"/><ellipse cx="-122" cy="1" rx="19" ry="13" fill="none" stroke="#0b7a5a" stroke-width="3"/></g>
+<path d="M76 420L93 430L76 440Z" fill="#0b7a5a"/>
+<text x="52" y="52" class="title" text-anchor="start">기능 요청에서 병합, 규칙 기록까지</text>
+<rect x="52" y="74" width="20" height="20" rx="6" class="ak"/>
+<text x="79" y="91" class="sub" text-anchor="start">Akasha가 하는 일</text>
+<rect x="246" y="74" width="20" height="20" rx="6" class="pc"/>
+<text x="273" y="91" class="sub" text-anchor="start">사용자가 하는 일</text>
+<rect x="436" y="74" width="20" height="20" rx="6" class="adm"/>
+<text x="463" y="91" class="sub" text-anchor="start">관리자가 하는 일</text>
+<rect x="174" y="118" width="296" height="54" rx="14" class="pc"/>
+<use xlink:href="#users" transform="translate(204 145) scale(1)" stroke="#a55606"/>
+<text x="228" y="153"><tspan class="ct hum">사용자</tspan><tspan class="ss" dx="10">인사팀·개발자</tspan></text>
+<path d="M322 172V216" class="wo" marker-end="url(#ho)"/>
+<text x="338" y="201" class="ct hum" text-anchor="start">요청</text>
+<path d="M308 279H336L322 294Z" fill="#5b46e0"/><rect x="52" y="222" width="540" height="58" rx="16" class="ak"/>
+<circle cx="88" cy="251" r="16" fill="#5b46e0"/>
+<text x="88" y="258" class="num" text-anchor="middle">1</text>
+<text x="116" y="259" class="st" text-anchor="start">기존 업무 규칙 검색</text>
+<text x="322" y="326" text-anchor="middle"><tspan class="lay">팀 온톨로지</tspan><tspan class="ss" dx="12">코드와 테스트에 연결한 업무 규칙과 예외</tspan></text>
+<path d="M308 614H336L322 629Z" fill="#5b46e0"/><rect x="52" y="515" width="540" height="100" rx="16" class="ak"/>
+<circle cx="88" cy="544" r="16" fill="#5b46e0"/>
+<text x="88" y="551" class="num" text-anchor="middle">2</text>
+<text x="116" y="552" class="st" text-anchor="start">같은 기능의 기존 코드 확인</text>
+<circle cx="88" cy="586" r="16" fill="#5b46e0"/>
+<text x="88" y="593" class="num" text-anchor="middle">3</text>
+<text x="116" y="594" class="st" text-anchor="start">작업별 공간 분리</text>
+<text x="322" y="661" text-anchor="middle"><tspan class="lay">구현 코드</tspan><tspan class="ss" dx="12">AI가 승인한 동작을 구현하고 테스트</tspan></text>
+<path d="M308 907H336L322 922Z" fill="#5b46e0"/><rect x="52" y="850" width="540" height="58" rx="16" class="ak"/>
+<circle cx="88" cy="879" r="16" fill="#5b46e0"/>
+<text x="88" y="886" class="num" text-anchor="middle">4</text>
+<text x="116" y="887" class="st" text-anchor="start">다른 AI의 검토와 필수 검사</text>
+<text x="322" y="954" text-anchor="middle"><tspan class="lay">필수 검사</tspan><tspan class="ss" dx="12">팀이 정한 검사</tspan></text>
+<path d="M308 1200H336L322 1215Z" fill="#5b46e0"/><rect x="52" y="1143" width="540" height="58" rx="16" class="ak"/>
+<circle cx="88" cy="1172" r="16" fill="#5b46e0"/>
+<text x="88" y="1179" class="num" text-anchor="middle">5</text>
+<text x="116" y="1180" class="st" text-anchor="start">검사 후 하나씩 병합</text>
+<path d="M308 1282H336L322 1297Z" fill="#5b46e0"/><rect x="52" y="1225" width="540" height="58" rx="16" fill="#5b46e0"/>
+<text x="194" y="1262" class="st wht" text-anchor="end">기본 브랜치</text>
+<text x="208" y="1261" class="ss pale" text-anchor="start">검사를 통과한 코드, 테스트, 규칙 기록</text>
+<rect x="52" y="1307" width="540" height="94" rx="16" class="akg"/>
+<circle cx="88" cy="1338" r="16" fill="#0b7a5a"/>
+<text x="88" y="1345" class="num" text-anchor="middle">6</text>
+<text x="116" y="1346" class="st grn" text-anchor="start">검증한 규칙 기록</text>
+<text x="572" y="1345" class="cs grn" text-anchor="end">다음 작업에서 재사용</text>
+<text x="74" y="1381" class="ss" text-anchor="start">규칙과 예외를 코드·테스트에 연결</text>
+<rect x="52" y="1423" width="540" height="58" rx="14" class="adm"/>
+<use xlink:href="#s" transform="translate(80 1452) scale(1)" stroke="#fff"/>
+<text x="104" y="1460" class="ct wht" text-anchor="start">관리자</text>
+<text x="572" y="1459" class="cs pale" text-anchor="end">팀 온톨로지</text>
+<text x="180" y="1459" class="ss pale" text-anchor="start">규칙의 결과·적용 범위 변경</text>
+<rect x="52" y="1491" width="540" height="58" rx="14" class="pc"/>
+<use xlink:href="#p" transform="translate(80 1520) scale(1)" stroke="#a55606"/>
+<text x="104" y="1528" class="ct hum" text-anchor="start">사용자</text>
+<text x="572" y="1527" class="cs hum" text-anchor="end">2·3단계</text>
+<text x="180" y="1527" class="ss" text-anchor="start">구현 전 시안 승인</text>
+<rect x="52" y="1559" width="540" height="58" rx="14" class="adm"/>
+<use xlink:href="#s" transform="translate(80 1588) scale(1)" stroke="#fff"/>
+<text x="104" y="1596" class="ct wht" text-anchor="start">관리자</text>
+<text x="572" y="1595" class="cs pale" text-anchor="end">필수 검사</text>
+<text x="180" y="1595" class="ss pale" text-anchor="start">필수 검사와 권한 설정</text>
+<rect x="52" y="1627" width="540" height="58" rx="14" class="adm"/>
+<use xlink:href="#s" transform="translate(80 1656) scale(1)" stroke="#fff"/>
+<text x="104" y="1664" class="ct wht" text-anchor="start">관리자</text>
+<text x="572" y="1663" class="cs pale" text-anchor="end">5단계</text>
+<text x="180" y="1663" class="ss pale" text-anchor="start">기존 공용 코드 수정 승인</text>
 </svg>
