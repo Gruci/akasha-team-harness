@@ -1,6 +1,6 @@
 """Akasha: a light team harness for coding agents. The change determines which reviews are needed."""
 
-VERSION = "2.5.0"
+VERSION = "2.5.1"
 REPOSITORY = "Gruci/akasha-team-harness"     # the public repository: the marketplace, the release tags, and pip
 
 

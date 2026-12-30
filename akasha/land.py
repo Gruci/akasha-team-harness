@@ -20,11 +20,11 @@ import re
 import time
 from pathlib import Path
 
-from akasha import (VERSION, agent, archive, board, checks, core, github, pr, quick, repo, review, trace, turn, usage,
-                    version, work)
+from akasha import (VERSION, agent, archive, board, checks, core, diagnostics, github, pr, quick, repo, review,
+                    trace, turn, usage, version, work)
 from akasha.config import Team
-from akasha.flow import (BRANCH_GONE, ask_help, drop, gate, pending, records_only, refuted, rules, save_records,
-                         taken)
+from akasha.flow import (BRANCH_GONE, ask_help, drop, gate, pending, record_failures, records_only, refuted, rules,
+                         save_records, taken)
 from akasha.task import SUMMARY, Task, load, outside, own_records, record, records, refresh, save
 
 POLL_SECONDS = 15
@@ -279,10 +279,7 @@ def _computer_checks(root: Path, task: Task, tree: Path, checked: str) -> tuple[
                f"change that is work of the task. Then run `akasha check {task.id}` and land again: that check "
                "commits what the work copy holds")
     if failed:
-        counts = task.stats.setdefault("check_failures", {})
-        for name in failed:
-            counts[name] = counts.get(name, 0) + 1
-            trace.note(root, "check_failed", task=task.id, check=name, detail=result.details[name][-300:])
+        record_failures(root, task, result, failed, landing=True)
         save(root, task)
         usage.note_event(root, task, "back", "build")     # the repair counts as a repair of the landing
         return FAILED_CHECK, [f"the check {', '.join(failed)} failed on this computer after the latest "
@@ -743,7 +740,8 @@ def _verify(root: Path, team: Team, task: Task, run: dict) -> tuple[str, list[st
     status, detail = checks.shell(team.deploy_verify, root)
     if status == "PASS":
         return DEPLOYED, live + ["the check after the deployment passed"]
-    trace.note(root, "verify_failed", task=task.id, detail=detail[-300:])
-    return VERIFY_FAILED, live + [f"the check after the deployment failed: {detail[-500:]}. Tell the person in simple "
+    trace.note(root, "verify_failed", task=task.id, detail=diagnostics.compact(detail, 300))
+    detail = diagnostics.compact(detail, 500)
+    return VERIFY_FAILED, live + [f"the check after the deployment failed: {detail}. Tell the person in simple "
                                   f"words, ask an administrator: `akasha help {task.id} \"<the check after the "
                                   f"deployment failed>\"`, and offer to undo the change with a new task"]

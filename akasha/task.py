@@ -30,7 +30,7 @@ from akasha.repo import write_whole
 STATUSES = ("preview", "approved", "landing", "merged", "closed")
 TASK_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
 # This computer and this session only: never on GitHub
-LOCAL_ONLY = ("workcopy", "shown_in", "heard", "parts", "session", "active_at")
+LOCAL_ONLY = ("workcopy", "shown_in", "heard", "parts", "session", "active_at", "check_output")
 REVIEW_LOCAL = ("plan", "rows")     # the plan and the rows that the last review read: too long for the PR body
 APPROVAL_LOCAL = ("words", "group_reply")   # the message and local retry token stay on this computer
 BLOCK = re.compile(r"<!-- akasha:task (\{.*?\}) -->", re.S)
@@ -79,6 +79,7 @@ class Task:
     notes: dict = field(default_factory=dict)
     session: str = ""               # the session of the agent engine that works on the task on this computer
     active_at: float = 0.0          # when that session last edited the work copy or named the task in a command
+    check_output: str = ""          # last failure diagnostics for local handoff, never in the pull request
 
 
 def new_id(title: str, name: str = "") -> str:
@@ -425,6 +426,8 @@ def parse_block(text: str) -> Task | None:
     if not found:
         return None
     try:
-        return _from(json.loads(found.group(1)))
+        task = _from(json.loads(found.group(1)))
+        task.check_output = ""     # only a check run on this computer supplies local diagnostic text
+        return task
     except (ValueError, TypeError):
         return None

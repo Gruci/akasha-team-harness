@@ -1,4 +1,4 @@
-# Team knowledge in 2.5.0
+# Team knowledge in 2.5.1
 
 When two outputs use the same business rule, start with the implementation, its public entry and the tests.
 A record helps a future task find the decision by another name and distinguish it from similar behavior.

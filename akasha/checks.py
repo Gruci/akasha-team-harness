@@ -14,6 +14,7 @@ from pathlib import Path
 
 from akasha import config, secrets, version
 from akasha.config import CONFIG_FILE, Check, Team
+from akasha.diagnostics import excerpt as _short
 from akasha.repo import GROUP, git, names, stop
 
 TIMEOUT_SECONDS = 1800
@@ -27,7 +28,7 @@ FOLDERS = "folders"                      # the check that [work] records and arc
 @dataclass
 class Result:
     status: dict[str, str] = field(default_factory=dict)     # check -> PASS, FAIL, SKIP, or NOT_NEEDED
-    details: dict[str, str] = field(default_factory=dict)    # check -> the end of its output
+    details: dict[str, str] = field(default_factory=dict)    # check -> failure evidence or advice
     notes: list[str] = field(default_factory=list)           # the server check: the notes of the product checks
     runs: set[str] = field(default_factory=set)               # passed case IDs in required, server-backed checks
 
@@ -101,23 +102,21 @@ def _decode(raw: bytes) -> str:
 
 
 def shell(command: str, folder: Path, *, env: dict | None = None) -> tuple[str, str]:
-    """Run one command: PASS or FAIL, and the end of its output."""
+    """The exit code decides the verdict. Keep diagnostic output for a failed check."""
     if WINDOWS and command.startswith("./"):
         command = ".\\" + command[2:]
     process = subprocess.Popen(command, shell=True, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                env={**os.environ, **env} if env else None, **GROUP)
     try:
         output, _ = process.communicate(timeout=TIMEOUT_SECONDS)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as error:
         stop(process)
-        process.communicate()
-        return "FAIL", f"the command did not stop in {TIMEOUT_SECONDS} seconds: {command}"
-    return ("PASS" if process.returncode == 0 else "FAIL"), _short(_decode(output).strip())
-
-
-def _short(text: str, size: int = 3000) -> str:
-    """The start and the end of a long output: a check can name its failure early and sum up at the end."""
-    return text if len(text) <= size else f"{text[:size // 3]}\n…\n{text[-(size * 2 // 3):]}"
+        output, _ = process.communicate()
+        detail = _short(_decode(output or error.output or b""))
+        return "FAIL", f"Timeout: the command did not stop in {TIMEOUT_SECONDS} seconds\n{detail}".rstrip()
+    if process.returncode == 0:
+        return "PASS", ""
+    return "FAIL", _short(_decode(output)) or f"the command exited with code {process.returncode}"
 
 
 def _staged(tree: Path, name: str) -> str | None:

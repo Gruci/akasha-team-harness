@@ -166,7 +166,7 @@ rules, or update Akasha"). The committed `.claude/settings.json` turns the plugi
 team (its `ready` command, else its program).
 
 Codex needs Akasha as a package in the Python of its hooks: on Windows
-`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.5.0"`, elsewhere `python3 -m pip install …`.
+`py -3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.5.1"`, elsewhere `python3 -m pip install …`.
 Codex runs Akasha as `py -3 -X utf8 -m akasha` on Windows and `python3 -m akasha` elsewhere. This install is the
 only one by hand: from Akasha 2.0.7 on, a session start of Codex installs the version of the team by itself (see
 "Change the rules, or update Akasha").
@@ -225,17 +225,23 @@ server is the judge of each change. Each computer runs it too. An Akasha of anot
 also of an administrator, starts no task, takes over no task, and hands no task over to the merge. A different patch
 triggers an update notice, and `akasha doctor` fails until the versions match.
 
-### Moving from 2.4.2 to 2.5.0
+### Updating from 2.5.0 to 2.5.1
 
-The 2.5.0 checks protect [team knowledge](team-knowledge.md) and its linked files. Review open work before
+Use the version change steps below and refresh the agent instructions. A failed check now leaves a
+[local excerpt](workflow/checks.md#the-checks) for the next worker. Existing checks and approval rules still
+apply. Teams already using 2.5.0 can keep their existing records.
+
+### Moving from 2.4.2 to 2.5.1
+
+The 2.5.1 checks protect [team knowledge](team-knowledge.md) and its linked files. Review open work before
 moving the version pin. Use the release tag once it is published. Follow the version change steps below, then
-refresh both clients and run `akasha setup --dry-run` with 2.5.0. Resolve customized files before applying
+refresh both clients and run `akasha setup --dry-run` with 2.5.1. Resolve customized files before applying
 the updated instructions. Run `akasha doctor` and check a representative task. There is no required data
 migration or change to `[definitions] on`. Specifying the team version alone creates no records.
 
 To roll back, use the same procedure with the prior released version. Preserve the project settings and the
 records in Git. A 2.4.2 client cannot enforce the new record checks. Pause changes to records and linked files
-until the team restores 2.5.0. A change of version does not revoke earlier approvals by itself. Check active
+until the team restores 2.5.1. A change of version does not revoke earlier approvals by itself. Check active
 tasks against the rules of the selected version before resuming.
 
 Since 2.4.1, advance the team version and update clients before using [scope approval](workflow/task-types.md#a-task-without-a-screen).
@@ -248,7 +254,7 @@ No computer takes a version that the team did not fix. `akasha setup` writes the
 | File | What it names | Who reads it |
 |:--|:--|:--|
 | `.github/akasha/.claude-plugin/marketplace.json` | The release tag of the version, as the source of the plugin | Claude Code, on each computer |
-| `AGENTS.md` | The pip line with the tag (`@v2.5.0`) | Codex |
+| `AGENTS.md` | The pip line with the tag (`@v2.5.1`) | Codex |
 
 The workflows name no version: their install step reads `[team] version` of the checkout when it runs. The shared
 settings and `CLAUDE.md` name none either.

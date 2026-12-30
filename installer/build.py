@@ -7,7 +7,7 @@ from pathlib import Path
 
 def build():
     here = Path(__file__).resolve().parent
-    output = here.parent / "dist" / "revision-2.5.0" / "Akasha-Join.exe"
+    output = here.parent / "dist" / "revision-2.5.1" / "Akasha-Join.exe"
     output.parent.mkdir(parents=True, exist_ok=True)
     framework = Path(os.environ["WINDIR"]) / "Microsoft.NET"
     compiler = next(framework / arch / "v4.0.30319/csc.exe" for arch in ("Framework64", "Framework")

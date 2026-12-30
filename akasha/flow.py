@@ -13,9 +13,9 @@ from pathlib import Path
 
 from collections.abc import Iterable
 
-from akasha import (VERSION, agent, approval, archive, board, checks, codemap, config, consistency, core, definitions,
-                    decisions, evidence, forms, guard, impact, pr, product, quick, repo, review, screen, sheets, spec, told, trace,
-                    usage, version, work)
+from akasha import (VERSION, agent, approval, archive, board, checks, codemap, config, consistency, core, decisions,
+                    definitions, diagnostics, evidence, forms, guard, impact, pr, product, quick, repo, review, screen,
+                    sheets, spec, told, trace, usage, version, work)
 from akasha import notes as step_notes     # `notes` names the lines that a command gives
 from akasha.config import Team
 from akasha.task import (PLAN, PREVIEW, RESEARCH, SUMMARY, TASK_ID, Task, all_local, digest, forget, load, moved_on,
@@ -28,7 +28,7 @@ QUICK = "quick"                            # the check that the change of a quic
 DATA = "data"                              # the check that a change of data has the values of its preview defined
 GATE = "gate"                              # the check that the person approved and the plan passed its review
 UNCHANGED = "unchanged"                    # the check that the commit holds the files that the checks read
-LAST = "last_check"                        # in the stats of a task: the last full run of the checks, when it failed
+LAST = "last_check"                        # last failure in a full check or a local check before the push
 REFUTED = "refuted"                        # in the checks of a task: the checks that failed on the files of the pass
 # The records that no check reads: a session writes them after the checks passed, or while they run. A quick task
 # has no plan and no preview that a check reads: its impact.md and the preview that Akasha makes from it are free too
@@ -369,6 +369,9 @@ def context(root: Path, task: Task, scope: list[str] | None = None, *, review: b
     from akasha import context as output, steps
     tree = Path(task.workcopy)
     notes = [] if review else step_notes.handoff(task)
+    if not review and task.check_output and task.status not in ("merged", "closed"):
+        notes.insert(0, f"Last failure · akasha status {task.id} --brief · "
+                        + diagnostics.compact(task.check_output, 600))
     try:
         changed = list(quick.changes(tree, quick.base(tree), own_records(task))) if task.base else []
         title = task.title
@@ -552,7 +555,7 @@ def _prepare(team: Team, path: Path) -> list[str]:
     if not team.setup:
         return []
     status, detail = checks.shell(team.setup, path)
-    return [] if status == "PASS" else [f"note — the setup command failed in the work copy: {detail[-300:]}"]
+    return [] if status == "PASS" else [f"note — the setup command failed in the work copy: {diagnostics.compact(detail, 300)}"]
 
 
 def _simple_preview(title: str, text: str) -> str:
@@ -1119,14 +1122,9 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     failed = [name for name, status in result.status.items() if status == "FAIL"]
     if failed:
         task.failures += 1
-        if not only:                                  # the last full run: a status shows it
-            task.stats[LAST] = {"at": time.strftime("%m-%d %H:%M"), "failed": failed}
-            if _refutes(task, tree, checked, failed):
-                task.checks = {**task.checks, REFUTED: failed}
-        counts = task.stats.setdefault("check_failures", {})
-        for name in failed:
-            counts[name] = counts.get(name, 0) + 1
-            trace.note(root, "check_failed", task=task.id, check=name, detail=result.details[name][-300:])
+        record_failures(root, task, result, failed, partial=bool(only))
+        if not only and _refutes(task, tree, checked, failed):
+            task.checks = {**task.checks, REFUTED: failed}
         if task.failures >= STUCK:
             notes.append(f"{task.failures} failed checks in a row. Read the first failure again: its message tells "
                          "what to change. When you cannot repair it, tell the person in simple words what blocks the "
@@ -1135,6 +1133,7 @@ def check(root: Path, task_id: str, only: tuple[str, ...] = ()) -> tuple[checks.
     elif commit:
         task.failures = 0
         task.stats.pop(LAST, None)
+        task.check_output = ""
         task.stats["files"] = sum(task_outside(path, own_records(task)) for path in changed)
         if assessment:
             task.stats.pop("routine", None)
@@ -1193,8 +1192,26 @@ def _refutes(task: Task, tree: Path, checked: str, failed: list[str]) -> bool:
     return all(path in free for path in moved.stdout.split("\0") if path)
 
 
+def record_failures(root: Path, task: Task, result: checks.Result, failed: list[str], *, partial: bool = False,
+                    landing: bool = False) -> None:
+    """Keep a bounded excerpt on this computer. A diagnostic --only run leaves the handoff intact."""
+    counts = task.stats.setdefault("check_failures", {})
+    for name in failed:
+        counts[name] = counts.get(name, 0) + 1
+        trace.note(root, "check_failed", task=task.id, check=name,
+                   detail=diagnostics.compact(result.details[name], 300))
+    if partial:
+        return
+    task.stats[LAST] = {"at": time.strftime("%m-%d %H:%M"), "failed": failed,
+                        **({"landing": True} if landing else {})}
+    share = diagnostics.LIMIT // len(failed)
+    task.check_output = "\n".join(
+        f"[{name}] {diagnostics.compact(result.details[name], share - len(name) - 4)}"
+        for name in failed if result.details[name])
+
+
 def failed_line(task: Task) -> str:
-    """The line of a status about the last full run of the checks when it failed, or ""."""
+    """The last failed run and its available evidence, including for a fresh worker."""
     last = task.stats.get(LAST) or {}
     if not last.get("failed") or task.status in ("merged", "closed"):
         return ""
@@ -1202,8 +1219,9 @@ def failed_line(task: Task) -> str:
     pass_now = (f"it ran on the code of the pass of the commit {passed[:7]}, so that pass does not count any more"
                 if refuted(task) else f"the last pass is of the commit {passed[:7]}" if passed else
                 "no run passed yet")
-    return (f"failed checks: {', '.join(last['failed'])} (the last run, {last.get('at', '?')}; {pass_now}). "
-            f"Run `akasha check {task.id}` for the text")
+    run = "before push" if last.get("landing") else "the last run"
+    header = f"failed checks: {', '.join(last['failed'])} ({run}, {last.get('at', '?')}; {pass_now})."
+    return "\n".join([header, *(f"  | {line}" for line in task.check_output.splitlines())])
 
 
 def _free(task: Task) -> set[str]:

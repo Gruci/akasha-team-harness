@@ -34,7 +34,7 @@ In **Claude Code**, install the plugin and ask the AI to preview the Akasha setu
 For **Codex**, install Akasha in the Python environment your hooks use and preview setup from the repository root.
 
 ```sh
-python3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.5.0"
+python3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.5.1"
 python3 -m akasha setup --dry-run
 ```
 
@@ -59,6 +59,8 @@ Start a new chat in the repository and request your first feature. Git stores pr
 
 ---
 
+[What's new in 2.5.1](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.5.1) · The next worker can read failing tests, error messages and source locations in `akasha status <task> --brief`.
+
 [How to use Akasha](docs/how-it-works.md) · [Documentation](docs/README.md)
 
-Akasha 2.5.0 · MIT License · Daehyun Kim
+Akasha 2.5.1 · MIT License · Daehyun Kim

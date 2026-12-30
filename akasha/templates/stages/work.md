@@ -88,5 +88,7 @@ a test never needs a new step.
 After the checks, report the outcome for the independent review. Leave `summary.md` to the main session.
 For repairs, correct any affected staged notes and repeat the checks.
 
-Return the output of `<Akasha command> status <task> --brief`, then at most five lines: what you did, each rule that
-you proposed or each file that you changed, and each question for the person.
+Return the output of `<Akasha command> status <task> --brief`. Include failures from extra tests and split work
+that the status does not show. Give each failing test and each separate exception with the message, file and line
+when available. Include the expected and actual values for a mismatch. Report missing details honestly. Omit
+passing logs and secrets. Then use at most five lines for changes, proposed rules and open questions.

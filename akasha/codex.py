@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from akasha import SOURCE, VERSION, source
-from akasha.guide import APPROVALS, ARCHIVE, CORE, JUDGMENT
+from akasha.guide import APPROVALS, ARCHIVE, CORE, FAILURES, JUDGMENT
 
 FILES = ("AGENTS.md", ".codex/hooks.json")
 START, END = "<!-- akasha:start -->", "<!-- akasha:end -->"
@@ -27,6 +27,8 @@ This repository uses Akasha. Each change is an Akasha task. The command is `py -
 {PRECEDENCE}
 
 {CORE}
+
+{FAILURES}
 
 {JUDGMENT}
 

@@ -91,6 +91,12 @@ When the checks run again on the same code and fail, the pass before it does not
 names the failed checks of the last run, the landing stops, and the review of the result waits, until the checks pass
 again. A failed run on an edit that is gone again takes no pass away.
 
+After a failed full check or a local check before push, read `akasha status <task> --brief` on the same computer.
+Akasha keeps a short excerpt with the failing tests, exceptions, locations and totals it can identify. The worker
+context includes a shorter version. The excerpt stays out of the pull request. A run with `--only` prints its own
+findings and preserves the previous handoff. A successful full check clears it. For tests run separately, pass
+the relevant failure messages and locations to the next worker directly.
+
 A command that runs for minutes (`akasha check`, `akasha land`) writes only what it changed into the state of the
 task. What another command saved meanwhile stays: the notes of a step, a verdict, the time of the session. A save
 holds the file of the task from its read to its write, so two saves at the same moment lose nothing. When the task

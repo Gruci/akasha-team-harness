@@ -34,7 +34,7 @@ Git, GitHub CLI, Python 3.11 이상과 Claude Code 또는 Codex를 준비하세�
 **Codex**를 쓰면 훅이 사용하는 Python 환경에 설치한 뒤 팀 저장소의 최상위 폴더에서 설정을 미리 확인하세요.
 
 ```sh
-python3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.5.0"
+python3 -m pip install "git+https://github.com/Gruci/akasha-team-harness@v2.5.1"
 python3 -m akasha setup --dry-run
 ```
 
@@ -59,6 +59,8 @@ claude plugin install akasha@akasha
 
 ---
 
+[2.5.1 변경 사항](https://github.com/Gruci/akasha-team-harness/releases/tag/v2.5.1) · 다음 작업자가 `akasha status <작업명> --brief`에서 실패한 테스트, 오류 메시지와 발생 위치를 바로 확인할 수 있습니다.
+
 [처음 쓰는 법](docs/how-it-works.ko.md) · [전체 문서](docs/README.md)
 
-Akasha 2.5.0 · MIT License · Daehyun Kim
+Akasha 2.5.1 · MIT License · Daehyun Kim
